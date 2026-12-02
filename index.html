@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-<title>Spider City Demo</title>
+<title>Spider City — Realistic Upgrade</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0a14; }
@@ -47,71 +47,87 @@ import * as THREE from 'three';
 
 // ============ SCENE ============
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1a1a2e);
-scene.fog = new THREE.Fog(0x1a1a2e, 60, 220);
+scene.background = new THREE.Color(0x0d1421);
+scene.fog = new THREE.FogExp2(0x0d1421, 0.008);
 
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 800);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
-const hemi = new THREE.HemisphereLight(0x99aaff, 0x334466, 0.9);
+// ============ ÁNH SÁNG ============
+// Trời (hemisphere)
+const hemi = new THREE.HemisphereLight(0x8899cc, 0x334455, 1.0);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffeecc, 1.2);
-sun.position.set(50, 80, 30);
+
+// Mặt trời (directional với bóng đổ)
+const sun = new THREE.DirectionalLight(0xffeedd, 2.0);
+sun.position.set(80, 120, 60);
 sun.castShadow = true;
-sun.shadow.camera.left = -100;
-sun.shadow.camera.right = 100;
-sun.shadow.camera.top = 100;
-sun.shadow.camera.bottom = -100;
-sun.shadow.camera.far = 300;
+sun.shadow.camera.left = -120;
+sun.shadow.camera.right = 120;
+sun.shadow.camera.top = 120;
+sun.shadow.camera.bottom = -120;
+sun.shadow.camera.far = 400;
 sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0005;
 scene.add(sun);
 
-// ============ CITY ============
-const CITY_SIZE = 6;
-const BLOCK = 20;
-const ROAD = 8;
+// Ánh sáng bổ sung (fill) để không bị tối
+const fill = new THREE.DirectionalLight(0x4466aa, 0.6);
+fill.position.set(-60, 40, -80);
+scene.add(fill);
+
+// ============ THÀNH PHỐ ============
+const CITY_SIZE = 5;
+const BLOCK = 24;
+const ROAD = 10;
 const STEP = BLOCK + ROAD;
 
-const groundGeo = new THREE.PlaneGeometry(CITY_SIZE * STEP * 2, CITY_SIZE * STEP * 2);
-const groundMat = new THREE.MeshStandardMaterial({ color: 0x2a2a35 });
-const ground = new THREE.Mesh(groundGeo, groundMat);
+// Vật liệu dùng chung (tối ưu)
+const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x6a6a70, roughness: 0.9 });
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x1a1a20, roughness: 0.95 });
+const lineMat = new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0xffcc33, emissiveIntensity: 0.4 });
+const curbMat = new THREE.MeshStandardMaterial({ color: 0x555560, roughness: 0.85 });
+
+// Đất nền (mặt đường)
+const groundGeo = new THREE.PlaneGeometry(CITY_SIZE * STEP * 2 + 40, CITY_SIZE * STEP * 2 + 40);
+const ground = new THREE.Mesh(groundGeo, roadMat);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const lineGeo = new THREE.BoxGeometry(0.4, 0.02, 2);
-const lineMat = new THREE.MeshBasicMaterial({ color: 0xffcc33 });
-const lineCount = CITY_SIZE * CITY_SIZE * 6;
-const lines = new THREE.InstancedMesh(lineGeo, lineMat, lineCount);
-let li = 0;
+// Vỉa hè cho mỗi block (1 box phẳng dưới tòa nhà)
+const sidewalkGeo = new THREE.BoxGeometry(BLOCK + 2, 0.4, BLOCK + 2);
+const sidewalks = new THREE.InstancedMesh(sidewalkGeo, sidewalkMat, CITY_SIZE * CITY_SIZE * 4);
+let swIdx = 0;
 const m4 = new THREE.Matrix4();
-for (let i = -CITY_SIZE; i < CITY_SIZE; i++) {
-  for (let j = -CITY_SIZE; j < CITY_SIZE; j++) {
-    const cx = i * STEP + STEP / 2;
-    const cz = j * STEP + STEP / 2;
-    for (let k = -2; k <= 2; k++) {
-      m4.makeTranslation(cx + k * 3, 0.02, cz - BLOCK / 2 - ROAD / 2);
-      lines.setMatrixAt(li++, m4);
-      m4.makeTranslation(cx + k * 3, 0.02, cz + BLOCK / 2 + ROAD / 2);
-      lines.setMatrixAt(li++, m4);
-    }
-  }
-}
-lines.instanceMatrix.needsUpdate = true;
-scene.add(lines);
 
-const palette = [0x3a4a6b, 0x4a5a7b, 0x5a6a8b, 0x6a7a9b, 0x2a3a5b, 0x556677, 0x667788];
-const buildingPositions = [];
+// Vạch kẻ đường (instanced)
+const lineGeoBox = new THREE.BoxGeometry(0.5, 0.02, 3);
+const lineCount = CITY_SIZE * CITY_SIZE * 8;
+const lines = new THREE.InstancedMesh(lineGeoBox, lineMat, lineCount);
+let li = 0;
+
+// Tòa nhà: dùng InstancedMesh theo bảng màu
+const buildingPalette = [
+  0x2a3550, 0x354260, 0x455470, 0x556680, 0x3a4560, 0x2f3a52,
+  0x4a5a78, 0x5a6a88, 0x6a7a98, 0x1a2235, 0x606878, 0x707888,
+];
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-const perColor = 500;
-const buildingMeshes = palette.map(c => {
-  const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
-  const mesh = new THREE.InstancedMesh(boxGeo, mat, perColor);
+const buildingMeshes = buildingPalette.map(c => {
+  const mat = new THREE.MeshStandardMaterial({
+    color: c,
+    roughness: 0.55,
+    metalness: 0.35,
+  });
+  const mesh = new THREE.InstancedMesh(boxGeo, mat, 400);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.count = 0;
@@ -119,32 +135,116 @@ const buildingMeshes = palette.map(c => {
   return mesh;
 });
 
-const windowMat = new THREE.MeshBasicMaterial({ color: 0xffddaa });
+// Cửa sổ phát sáng
 const windowGeo = new THREE.PlaneGeometry(1, 1);
-const windowMesh = new THREE.InstancedMesh(windowGeo, windowMat, 5000);
-windowMesh.count = 0;
-scene.add(windowMesh);
-let windowIdx = 0;
+const windowMatA = new THREE.MeshBasicMaterial({ color: 0xffddaa });
+const windowMatB = new THREE.MeshBasicMaterial({ color: 0xaaddff });
+const windowMeshA = new THREE.InstancedMesh(windowGeo, windowMatA, 8000);
+const windowMeshB = new THREE.InstancedMesh(windowGeo, windowMatB, 4000);
+windowMeshA.count = 0;
+windowMeshB.count = 0;
+scene.add(windowMeshA, windowMeshB);
+let winA = 0, winB = 0;
+
+// Neon signs (mặt phẳng phát sáng)
+const neonColors = [0xff2266, 0x22ff88, 0x2299ff, 0xffaa22, 0xff22ff];
+const neonMats = neonColors.map(c => new THREE.MeshBasicMaterial({ color: c }));
+const neonGeo = new THREE.PlaneGeometry(1, 1);
+const neonMeshes = neonMats.map(m => {
+  const mesh = new THREE.InstancedMesh(neonGeo, m, 200);
+  mesh.count = 0;
+  scene.add(mesh);
+  return mesh;
+});
+
+// Ăng-ten (cylinder)
+const antennaGeo = new THREE.CylinderGeometry(0.08, 0.08, 1, 4);
+const antennaMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.8, roughness: 0.4 });
+const antennas = new THREE.InstancedMesh(antennaGeo, antennaMat, 500);
+antennas.count = 0;
+antennas.castShadow = true;
+scene.add(antennas);
+let antIdx = 0;
+
+// Cột đèn đường
+const poleGeo = new THREE.CylinderGeometry(0.1, 0.1, 4, 6);
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.7, roughness: 0.5 });
+const poles = new THREE.InstancedMesh(poleGeo, poleMat, 400);
+poles.count = 0;
+poles.castShadow = true;
+scene.add(poles);
+const lampGeo = new THREE.SphereGeometry(0.3, 8, 8);
+const lampMat = new THREE.MeshBasicMaterial({ color: 0xffdd88 });
+const lamps = new THREE.InstancedMesh(lampGeo, lampMat, 400);
+lamps.count = 0;
+scene.add(lamps);
+let poleIdx = 0;
+
+// Cây xanh
+const trunkGeo = new THREE.CylinderGeometry(0.15, 0.2, 1.5, 5);
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.9 });
+const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, 300);
+trunks.count = 0;
+trunks.castShadow = true;
+scene.add(trunks);
+const leafGeo = new THREE.IcosahedronGeometry(1, 0);
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x2a6a2a, roughness: 0.9, flatShading: true });
+const leaves = new THREE.InstancedMesh(leafGeo, leafMat, 300);
+leaves.count = 0;
+leaves.castShadow = true;
+scene.add(leaves);
+let treeIdx = 0;
+
+// Vị trí tòa nhà cho raycast đu dây
+const buildingPositions = [];
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const tmpV = new THREE.Vector3();
+const tmpQ = new THREE.Quaternion();
 
 for (let i = -CITY_SIZE; i < CITY_SIZE; i++) {
   for (let j = -CITY_SIZE; j < CITY_SIZE; j++) {
     const cx = i * STEP + STEP / 2;
     const cz = j * STEP + STEP / 2;
+
+    // Vỉa hè
+    m4.makeTranslation(cx, 0.2, cz);
+    if (swIdx < sidewalks.count || true) {
+      // dùng luôn count = lớn, nhưng InstancedMesh cần set count đủ
+      if (swIdx < sidewalkGeo.count * 100) {
+        sidewalks.setMatrixAt(swIdx++, m4);
+      }
+    }
+
+    // Vạch kẻ đường 4 phía
+    for (let k = -2; k <= 2; k++) {
+      m4.makeTranslation(cx + k * 3, 0.03, cz - BLOCK / 2 - ROAD / 2);
+      if (li < lineCount) lines.setMatrixAt(li++, m4);
+      m4.makeTranslation(cx + k * 3, 0.03, cz + BLOCK / 2 + ROAD / 2);
+      if (li < lineCount) lines.setMatrixAt(li++, m4);
+      m4.makeTranslation(cx - BLOCK / 2 - ROAD / 2, 0.03, cz + k * 3);
+      if (li < lineCount) lines.setMatrixAt(li++, m4);
+      m4.makeTranslation(cx + BLOCK / 2 + ROAD / 2, 0.03, cz + k * 3);
+      if (li < lineCount) lines.setMatrixAt(li++, m4);
+    }
+
+    // Tòa nhà — 1-3 cái mỗi block
     const nBuildings = 1 + Math.floor(Math.random() * 3);
     for (let b = 0; b < nBuildings; b++) {
-      const bw = 4 + Math.random() * 8;
-      const bd = 4 + Math.random() * 8;
-      const bh = 10 + Math.random() * 40;
-      const ox = (Math.random() - 0.5) * (BLOCK - bw);
-      const oz = (Math.random() - 0.5) * (BLOCK - bd);
+      const bw = rand(6, 14);
+      const bd = rand(6, 14);
+      const bh = rand(15, 60);
+      const ox = rand(-(BLOCK - bw) / 2, (BLOCK - bw) / 2);
+      const oz = rand(-(BLOCK - bd) / 2, (BLOCK - bd) / 2);
       const px = cx + ox;
       const pz = cz + oz;
 
-      const colorIdx = Math.floor(Math.random() * palette.length);
+      // Thân tòa nhà
+      const colorIdx = Math.floor(Math.random() * buildingPalette.length);
       const inst = buildingMeshes[colorIdx];
-      if (inst.count < perColor) {
+      if (inst.count < 400) {
         m4.compose(
-          new THREE.Vector3(px, bh / 2, pz),
+          new THREE.Vector3(px, bh / 2 + 0.4, pz),
           new THREE.Quaternion(),
           new THREE.Vector3(bw, bh, bd)
         );
@@ -152,79 +252,252 @@ for (let i = -CITY_SIZE; i < CITY_SIZE; i++) {
       }
       buildingPositions.push({ x: px, z: pz, w: bw, h: bh, d: bd });
 
-      const floors = Math.floor(bh / 3);
+      // Cửa sổ (mặt trước/sau/trái/phải)
+      const floors = Math.floor(bh / 3.5);
+      const cols = Math.floor(Math.max(bw, bd) / 2.5);
       for (let f = 1; f < floors; f++) {
-        for (let s = 0; s < 4; s++) {
-          if (Math.random() > 0.4) continue;
-          if (windowIdx >= 5000) break;
-          const wy = f * 3;
+        for (let c = 0; c < cols; c++) {
+          if (Math.random() > 0.55) continue;
+          const wy = 0.4 + f * 3.5;
           const side = Math.floor(Math.random() * 4);
           let wx = px, wz = pz, ry = 0;
-          if (side === 0) { wx = px + bw / 2 + 0.01; ry = Math.PI / 2; }
-          if (side === 1) { wx = px - bw / 2 - 0.01; ry = -Math.PI / 2; }
-          if (side === 2) { wz = pz + bd / 2 + 0.01; ry = 0; }
-          if (side === 3) { wz = pz - bd / 2 - 0.01; ry = Math.PI; }
-          if (side < 2) wz += (Math.random() - 0.5) * (bd - 2);
-          else wx += (Math.random() - 0.5) * (bw - 2);
+          if (side === 0) { wx = px + bw / 2 + 0.02; ry = Math.PI / 2; }
+          else if (side === 1) { wx = px - bw / 2 - 0.02; ry = -Math.PI / 2; }
+          else if (side === 2) { wz = pz + bd / 2 + 0.02; ry = 0; }
+          else { wz = pz - bd / 2 - 0.02; ry = Math.PI; }
 
+          if (side < 2) wz += (c - (cols - 1) / 2) * 2.5;
+          else wx += (c - (cols - 1) / 2) * 2.5;
+
+          tmpQ.setFromEuler(new THREE.Euler(0, ry, 0));
           m4.compose(
             new THREE.Vector3(wx, wy, wz),
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)),
-            new THREE.Vector3(1.2, 1.6, 1)
+            tmpQ,
+            new THREE.Vector3(1.5, 2.0, 1)
           );
-          windowMesh.setMatrixAt(windowIdx++, m4);
+          if (Math.random() < 0.85 && winA < 8000) {
+            windowMeshA.setMatrixAt(winA++, m4);
+          } else if (winB < 4000) {
+            windowMeshB.setMatrixAt(winB++, m4);
+          }
+        }
+      }
+
+      // Ăng-ten trên nóc (30% tòa nhà)
+      if (Math.random() < 0.3 && antIdx < 500) {
+        const ah = rand(2, 6);
+        m4.compose(
+          new THREE.Vector3(px + rand(-1, 1), bh + 0.4 + ah / 2, pz + rand(-1, 1)),
+          new THREE.Quaternion(),
+          new THREE.Vector3(1, ah, 1)
+        );
+        antennas.setMatrixAt(antIdx++, m4);
+      }
+
+      // Neon sign trên mặt tòa nhà (15%)
+      if (Math.random() < 0.15) {
+        const nIdx = Math.floor(Math.random() * neonMats.length);
+        const nMesh = neonMeshes[nIdx];
+        if (nMesh.count < 200) {
+          const nw = rand(2, 4);
+          const nh = rand(1, 2.5);
+          const ny = rand(3, bh - 3);
+          const nside = Math.floor(Math.random() * 4);
+          let nx = px, nz = pz, nry = 0;
+          if (nside === 0) { nx = px + bw / 2 + 0.1; nry = Math.PI / 2; }
+          else if (nside === 1) { nx = px - bw / 2 - 0.1; nry = -Math.PI / 2; }
+          else if (nside === 2) { nz = pz + bd / 2 + 0.1; nry = 0; }
+          else { nz = pz - bd / 2 - 0.1; nry = Math.PI; }
+          tmpQ.setFromEuler(new THREE.Euler(0, nry, 0));
+          m4.compose(
+            new THREE.Vector3(nx, ny + 0.4, nz),
+            tmpQ,
+            new THREE.Vector3(nw, nh, 1)
+          );
+          nMesh.setMatrixAt(nMesh.count++, m4);
         }
       }
     }
+
+    // Cột đèn ở 4 góc block (đặt trên vỉa hè)
+    for (let k = 0; k < 4; k++) {
+      if (poleIdx >= 400) break;
+      const corner = k;
+      const px = cx + (corner < 2 ? 1 : -1) * (BLOCK / 2 - 1);
+      const pz = cz + (corner % 2 === 0 ? 1 : -1) * (BLOCK / 2 - 1);
+      // cột
+      m4.compose(
+        new THREE.Vector3(px, 2.2, pz),
+        new THREE.Quaternion(),
+        new THREE.Vector3(1, 1, 1)
+      );
+      poles.setMatrixAt(poleIdx, m4);
+      // bóng đèn
+      m4.makeTranslation(px, 4.3, pz);
+      lamps.setMatrixAt(poleIdx, m4);
+      poleIdx++;
+    }
+
+    // Cây xanh (2-3 cây mỗi block cạnh vỉa hè)
+    for (let t = 0; t < 3; t++) {
+      if (treeIdx >= 300) break;
+      const tx = cx + rand(-BLOCK / 2 + 1, BLOCK / 2 - 1);
+      const tz = cz + (Math.random() < 0.5 ? 1 : -1) * (BLOCK / 2 - 0.5);
+      m4.compose(
+        new THREE.Vector3(tx, 0.9, tz),
+        new THREE.Quaternion(),
+        new THREE.Vector3(1, 1, 1)
+      );
+      trunks.setMatrixAt(treeIdx, m4);
+      m4.compose(
+        new THREE.Vector3(tx, 2.5, tz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), 0)),
+        new THREE.Vector3(rand(0.8, 1.3), rand(0.8, 1.3), rand(0.8, 1.3))
+      );
+      leaves.setMatrixAt(treeIdx, m4);
+      treeIdx++;
+    }
   }
 }
-buildingMeshes.forEach(m => (m.instanceMatrix.needsUpdate = true));
-windowMesh.count = windowIdx;
-windowMesh.instanceMatrix.needsUpdate = true;
 
-// ============ PLAYER ============
+// Cập nhật instanceMatrix
+sidewalks.count = swIdx;
+sidewalks.instanceMatrix.needsUpdate = true;
+lines.count = li;
+lines.instanceMatrix.needsUpdate = true;
+buildingMeshes.forEach(m => (m.instanceMatrix.needsUpdate = true));
+windowMeshA.count = winA; windowMeshA.instanceMatrix.needsUpdate = true;
+windowMeshB.count = winB; windowMeshB.instanceMatrix.needsUpdate = true;
+antennas.count = antIdx; antennas.instanceMatrix.needsUpdate = true;
+poles.count = poleIdx; poles.instanceMatrix.needsUpdate = true;
+lamps.count = poleIdx; lamps.instanceMatrix.needsUpdate = true;
+trunks.count = treeIdx; trunks.instanceMatrix.needsUpdate = true;
+leaves.count = treeIdx; leaves.instanceMatrix.needsUpdate = true;
+neonMeshes.forEach(m => (m.instanceMatrix.needsUpdate = true));
+scene.add(sidewalks, lines);
+
+// ============ NHÂN VẬT ============
 const player = new THREE.Group();
-const bodyMat = new THREE.MeshStandardMaterial({ color: 0xcc1133, roughness: 0.5 });
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.0, 4, 8), bodyMat);
-body.castShadow = true;
-body.position.y = 0.9;
-player.add(body);
+
+// Thân (torso) - màu đỏ Spider-Man
+const torsoMat = new THREE.MeshStandardMaterial({ color: 0xcc1133, roughness: 0.45, metalness: 0.1 });
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.7, 6, 12), torsoMat);
+torso.position.y = 1.25;
+torso.castShadow = true;
+player.add(torso);
+
+// Đầu (mặt nạ)
 const head = new THREE.Mesh(
-  new THREE.SphereGeometry(0.35, 16, 16),
+  new THREE.SphereGeometry(0.32, 20, 20),
   new THREE.MeshStandardMaterial({ color: 0xdd2244, roughness: 0.4 })
 );
-head.position.y = 1.9;
+head.position.y = 2.05;
 head.castShadow = true;
 player.add(head);
+
+// Mắt (2 hình elip trắng)
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+for (let side of [-1, 1]) {
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), eyeMat);
+  eye.scale.set(1.2, 1.6, 0.5);
+  eye.position.set(side * 0.13, 2.08, 0.28);
+  player.add(eye);
+  // viền đen mắt
+  const eyeRim = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x000000 })
+  );
+  eyeRim.scale.set(1.2, 1.6, 0.3);
+  eyeRim.position.set(side * 0.13, 2.08, 0.27);
+  player.add(eyeRim);
+}
+
+// Hàm tạo chi
+function makeLimb(color, radius, length) {
+  const geo = new THREE.CapsuleGeometry(radius, length, 4, 8);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+// Tay (trái/phải) — pivot ở vai
+const armL = new THREE.Group();
+const upperArmL = makeLimb(0xcc1133, 0.12, 0.55);
+upperArmL.position.y = -0.3;
+armL.add(upperArmL);
+const forearmL = makeLimb(0x2266cc, 0.11, 0.5);
+forearmL.position.y = -0.9;
+armL.add(forearmL);
+armL.position.set(-0.45, 1.75, 0);
+player.add(armL);
+
+const armR = new THREE.Group();
+const upperArmR = makeLimb(0xcc1133, 0.12, 0.55);
+upperArmR.position.y = -0.3;
+armR.add(upperArmR);
+const forearmR = makeLimb(0x2266cc, 0.11, 0.5);
+forearmR.position.y = -0.9;
+armR.add(forearmR);
+armR.position.set(0.45, 1.75, 0);
+player.add(armR);
+
+// Chân (trái/phải) — pivot ở hông
+const legL = new THREE.Group();
+const thighL = makeLimb(0x2266cc, 0.14, 0.55);
+thighL.position.y = -0.3;
+legL.add(thighL);
+const shinL = makeLimb(0xcc1133, 0.12, 0.5);
+shinL.position.y = -0.95;
+legL.add(shinL);
+legL.position.set(-0.18, 0.85, 0);
+player.add(legL);
+
+const legR = new THREE.Group();
+const thighR = makeLimb(0x2266cc, 0.14, 0.55);
+thighR.position.y = -0.3;
+legR.add(thighR);
+const shinR = makeLimb(0xcc1133, 0.12, 0.5);
+shinR.position.y = -0.95;
+legR.add(shinR);
+legR.position.set(0.18, 0.85, 0);
+player.add(legR);
+
 player.position.set(0, 0, 0);
 scene.add(player);
 
+// ============ STATE ============
 const playerState = {
   velocity: new THREE.Vector3(),
   onGround: false,
-  gravity: -30,
-  jumpSpeed: 12,
-  moveSpeed: 12,
+  gravity: -32,
+  jumpSpeed: 13,
+  moveSpeed: 14,
   rope: null,
   ropeLine: null,
+  walkCycle: 0,
 };
 
 const keys = {};
 addEventListener('keydown', e => (keys[e.code] = true));
 addEventListener('keyup', e => (keys[e.code] = false));
 
+// ============ CAMERA ============
 let camYaw = 0;
-let camPitch = 0.3;
-let camDist = 9;
+let camPitch = 0.35;
+let camDist = 10;
 
 function updateCamera() {
-  const target = player.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+  const target = player.position.clone().add(new THREE.Vector3(0, 1.7, 0));
   const offset = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
     Math.cos(camYaw) * Math.cos(camPitch)
   ).multiplyScalar(camDist);
-  camera.position.copy(target).add(offset);
+  // tránh camera xuyên đất
+  const camPos = target.clone().add(offset);
+  if (camPos.y < 0.5) camPos.y = 0.5;
+  camera.position.copy(camPos);
   camera.lookAt(target);
 }
 
@@ -237,34 +510,35 @@ addEventListener('mouseup', () => (mouseDown = false));
 addEventListener('mousemove', e => {
   if (mouseDown) {
     camYaw -= e.movementX * 0.003;
-    camPitch = Math.max(-0.2, Math.min(1.2, camPitch + e.movementY * 0.003));
+    camPitch = Math.max(-0.1, Math.min(1.2, camPitch + e.movementY * 0.003));
   }
 });
 addEventListener('wheel', e => {
-  camDist = Math.max(4, Math.min(20, camDist + e.deltaY * 0.01));
+  camDist = Math.max(4, Math.min(25, camDist + e.deltaY * 0.01));
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 
+// ============ ĐU DÂY ============
 const raycaster = new THREE.Raycaster();
 const center = new THREE.Vector2(0, 0);
 
 function fireWeb() {
   raycaster.setFromCamera(center, camera);
-  raycaster.far = 80;
+  raycaster.far = 90;
   const allBuildings = buildingMeshes.filter(m => m.count > 0);
   const hits = raycaster.intersectObjects(allBuildings, false);
   if (hits.length > 0) {
     const hit = hits[0];
     const anchor = hit.point.clone();
     const len = anchor.distanceTo(player.position);
-    if (len > 3 && len < 70) {
+    if (len > 3 && len < 80) {
       playerState.rope = { anchor, length: len };
       if (playerState.ropeLine) scene.remove(playerState.ropeLine);
       const geo = new THREE.BufferGeometry().setFromPoints([
         player.position.clone().add(new THREE.Vector3(0, 1.5, 0)),
         anchor,
       ]);
-      const mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+      const mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
       const line = new THREE.Line(geo, mat);
       scene.add(line);
       playerState.ropeLine = line;
@@ -334,7 +608,7 @@ if (joystick) {
     for (const t of e.changedTouches) {
       if (t.identifier !== touchId) continue;
       camYaw -= (t.clientX - lastX) * 0.005;
-      camPitch = Math.max(-0.2, Math.min(1.2, camPitch + (t.clientY - lastY) * 0.005));
+      camPitch = Math.max(-0.1, Math.min(1.2, camPitch + (t.clientY - lastY) * 0.005));
       lastX = t.clientX;
       lastY = t.clientY;
     }
@@ -348,6 +622,43 @@ if (joystick) {
   };
   renderer.domElement.addEventListener('touchend', tend);
   renderer.domElement.addEventListener('touchcancel', tend);
+}
+
+// ============ ANIMATION ĐI BỘ ============
+function animateLimbs(speed, inAir) {
+  if (inAir) {
+    // tư thế nhảy/đu dây: tay chân dang
+    armL.rotation.x = -0.8;
+    armR.rotation.x = -0.8;
+    armL.rotation.z = 0.4;
+    armR.rotation.z = -0.4;
+    legL.rotation.x = -0.3;
+    legR.rotation.x = 0.3;
+    return;
+  }
+  if (speed < 0.1) {
+    // idle: tay chân thẳng
+    armL.rotation.x = 0;
+    armR.rotation.x = 0;
+    armL.rotation.z = 0.1;
+    armR.rotation.z = -0.1;
+    legL.rotation.x = 0;
+    legR.rotation.x = 0;
+    playerState.walkCycle = 0;
+    return;
+  }
+  // đi bộ: swing tay chân ngược nhau
+  playerState.walkCycle += speed * 0.15;
+  const s = Math.sin(playerState.walkCycle);
+  const c = Math.cos(playerState.walkCycle);
+  armL.rotation.x = s * 0.8;
+  armR.rotation.x = -s * 0.8;
+  armL.rotation.z = 0.1;
+  armR.rotation.z = -0.1;
+  legL.rotation.x = -s * 0.7;
+  legR.rotation.x = s * 0.7;
+  // nhún nhẹ
+  player.position.y += Math.abs(c) * 0.02;
 }
 
 // ============ LOOP ============
@@ -430,10 +741,15 @@ function updatePlayer(dt) {
     playerState.onGround = false;
   }
 
+  // xoay nhân vật theo hướng đi
   if (moveDir.lengthSq() > 0) {
     const targetRot = Math.atan2(moveDir.x, moveDir.z);
     player.rotation.y = THREE.MathUtils.lerp(player.rotation.y, targetRot, 0.2);
   }
+
+  // animation chi
+  const horizSpeed = Math.hypot(playerState.velocity.x, playerState.velocity.z);
+  animateLimbs(horizSpeed / playerState.moveSpeed, !playerState.onGround);
 }
 
 function animate() {
