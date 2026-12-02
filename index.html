@@ -1,1141 +1,455 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KOYO VALLEY — Làng Nhật Bản &amp; Thác Nước 3D</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #090d12;
-      color: #f8fafc;
-      font-family: 'Inter', sans-serif;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    #sceneCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      display: block;
-      touch-action: none;
-      z-index: 1;
-    }
-    .glass-panel {
-      background: rgba(10, 15, 22, 0.72);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
-    }
-    .preset-btn.active {
-      background: linear-gradient(135deg, rgba(225, 29, 72, 0.9), rgba(190, 18, 60, 0.85));
-      border-color: rgba(254, 205, 211, 0.7);
-      color: #ffffff;
-      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.35);
-    }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
-    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Spider City Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0a14; }
+  canvas { display: block; }
+  #hud {
+    position: fixed; top: 12px; left: 12px; color: #fff;
+    font-family: system-ui, sans-serif; font-size: 13px;
+    background: rgba(0,0,0,.4); padding: 8px 12px; border-radius: 8px;
+    pointer-events: none; line-height: 1.5;
+  }
+  #joystick {
+    position: fixed; bottom: 30px; left: 30px; width: 120px; height: 120px;
+    border-radius: 50%; background: rgba(255,255,255,.12);
+    border: 2px solid rgba(255,255,255,.25); display: none;
+    touch-action: none; z-index: 10;
+  }
+  #joystickKnob {
+    position: absolute; width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(255,255,255,.5); left: 35px; top: 35px;
+  }
+  @media (pointer: coarse) { #joystick { display: block; } }
+</style>
 </head>
 <body>
-  <canvas id="sceneCanvas"></canvas>
+<div id="hud">
+  <b>WASD</b> di chuyển · <b>Space</b> nhảy · <b>Chuột</b> xoay camera<br/>
+  <b>Giữ chuột trái / chạm</b> để bắn tơ đu dây
+</div>
+<div id="joystick"><div id="joystickKnob"></div></div>
 
-  <!-- Error Fallback Box (chỉ hiện nếu WebGL hoặc Three.js lỗi) -->
-  <div id="errorBox" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/95 p-6">
-    <div class="max-w-md rounded-2xl border border-rose-400/40 bg-slate-900 p-5 text-center shadow-2xl">
-      <div class="font-mono text-xs font-bold uppercase tracking-wider text-rose-400">WEBGL DIAGNOSTIC</div>
-      <h2 class="mt-1 text-lg font-bold text-white">Không thể khởi tạo khung cảnh 3D</h2>
-      <p id="errorMsg" class="mt-2 font-mono text-xs text-slate-300"></p>
-    </div>
-  </div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
 
-  <!-- Toast Banner -->
-  <div id="toastBanner" class="pointer-events-none fixed top-24 left-1/2 z-40 hidden -translate-x-1/2 rounded-full border border-amber-300/40 bg-slate-950/90 px-4 py-2 font-mono text-xs font-semibold text-amber-200 shadow-2xl backdrop-blur-md">
-    <span id="toastText"></span>
-  </div>
+<script type="module">
+import * as THREE from 'three';
 
-  <!-- Top Bar -->
-  <header class="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 p-3 sm:p-5">
-    <div class="pointer-events-auto glass-panel rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3">
-      <div class="flex items-center gap-2">
-        <span class="inline-block h-2.5 w-2.5 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.9)]"></span>
-        <span class="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest text-amber-300">
-          BLENDER-INSPIRED 3D • WEBGL
-        </span>
-      </div>
-      <h1 class="mt-0.5 text-sm sm:text-lg font-extrabold tracking-tight text-white">
-        KOYO VALLEY <span class="font-medium text-slate-300">— Làng Nhật Bản &amp; Thác Nước 3D</span>
-      </h1>
-    </div>
+// ============ SCENE ============
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a2e);
+scene.fog = new THREE.Fog(0x1a1a2e, 60, 220);
 
-    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
-      <button id="btn4kToggle" type="button" class="glass-panel rounded-xl px-3 py-2 font-mono text-[11px] sm:text-xs font-bold text-emerald-300 transition hover:border-emerald-300/60 hover:text-emerald-200">
-        4K / High-DPI: TẮT
-      </button>
-      <button id="btnAudioToggle" type="button" class="glass-panel rounded-xl px-3 py-2 font-mono text-[11px] sm:text-xs font-bold text-amber-200 transition hover:border-amber-300/60">
-        Âm thanh: TẮT
-      </button>
-      <button id="btnOpenBlenderModal" type="button" class="glass-panel rounded-xl border-rose-400/40 bg-rose-950/60 px-3 py-2 font-mono text-[11px] sm:text-xs font-bold text-rose-200 transition hover:bg-rose-900/75 hover:text-white">
-        Script Blender (.py)
-      </button>
-    </div>
-  </header>
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
 
-  <!-- Bottom Floating Control Dock -->
-  <footer class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3 sm:p-5">
-    <div class="pointer-events-auto glass-panel flex w-full max-w-5xl flex-col gap-2.5 rounded-2xl p-2.5 sm:p-3.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="mr-1 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">
-            Góc máy:
-          </span>
-          <button data-cam="overview" type="button" class="preset-btn active rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] sm:text-xs font-semibold text-slate-200 transition hover:border-white/35">
-            Toàn cảnh làng
-          </button>
-          <button data-cam="waterfall" type="button" class="preset-btn rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] sm:text-xs font-semibold text-slate-200 transition hover:border-white/35">
-            Thác nước &amp; Cầu gỗ
-          </button>
-          <button data-cam="houses" type="button" class="preset-btn rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] sm:text-xs font-semibold text-slate-200 transition hover:border-white/35">
-            Nhà cổ &amp; Đèn lồng
-          </button>
-          <button data-cam="walk" type="button" class="preset-btn rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] sm:text-xs font-semibold text-slate-200 transition hover:border-white/35">
-            Góc nhìn đi bộ
-          </button>
-        </div>
+const hemi = new THREE.HemisphereLight(0x99aaff, 0x334466, 0.9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffeecc, 1.2);
+sun.position.set(50, 80, 30);
+sun.castShadow = true;
+sun.shadow.camera.left = -100;
+sun.shadow.camera.right = 100;
+sun.shadow.camera.top = 100;
+sun.shadow.camera.bottom = -100;
+sun.shadow.camera.far = 300;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
 
-        <div class="flex items-center gap-1.5">
-          <span class="mr-0.5 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">
-            Ánh sáng:
-          </span>
-          <button data-mood="day" type="button" class="mood-btn rounded-xl border border-sky-400/50 bg-sky-500/20 px-2.5 py-1.5 font-mono text-[11px] sm:text-xs font-bold text-sky-200 transition hover:bg-sky-500/30">
-            Ban ngày
-          </button>
-          <button data-mood="golden" type="button" class="mood-btn rounded-xl border border-amber-400/50 bg-amber-500/20 px-2.5 py-1.5 font-mono text-[11px] sm:text-xs font-bold text-amber-200 transition hover:bg-amber-500/30">
-            Hoàng hôn
-          </button>
-          <button data-mood="night" type="button" class="mood-btn rounded-xl border border-indigo-400/50 bg-indigo-500/20 px-2.5 py-1.5 font-mono text-[11px] sm:text-xs font-bold text-indigo-200 transition hover:bg-indigo-500/30">
-            Ban đêm
-          </button>
-        </div>
-      </div>
+// ============ CITY ============
+const CITY_SIZE = 6;
+const BLOCK = 20;
+const ROAD = 8;
+const STEP = BLOCK + ROAD;
 
-      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2 font-mono text-[10px] sm:text-[11px] text-slate-400">
-        <span>Kéo 1 ngón/chuột để xoay 360° • Chụm 2 ngón/cuộn để thu phóng • Kéo 2 ngón/chuột phải để lia</span>
-        <span id="renderSpecLabel" class="font-semibold text-emerald-300">Độ phân giải: Chuẩn • ACES Filmic PBR</span>
-      </div>
-    </div>
-  </footer>
+const groundGeo = new THREE.PlaneGeometry(CITY_SIZE * STEP * 2, CITY_SIZE * STEP * 2);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x2a2a35 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
 
-  <!-- Blender Python (bpy) Script Modal -->
-  <div id="blenderModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-md">
-    <div class="glass-panel flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/20">
-      <div class="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-6 sm:py-4">
-        <div>
-          <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-rose-400">BLENDER 3.6 / 4.x PYTHON API</span>
-          <h2 class="text-base sm:text-xl font-extrabold text-white">Kịch bản dựng cảnh Koyo Valley trong Blender (bpy)</h2>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btnCopyBlenderScript" type="button" class="rounded-xl border border-emerald-400/50 bg-emerald-600/80 px-3 py-1.5 font-mono text-xs font-bold text-white transition hover:bg-emerald-500">
-            Sao chép mã
-          </button>
-          <button id="btnDownloadBlenderScript" type="button" class="rounded-xl border border-amber-400/50 bg-amber-600/80 px-3 py-1.5 font-mono text-xs font-bold text-white transition hover:bg-amber-500">
-            Tải .py
-          </button>
-          <button id="btnCloseBlenderModal" type="button" class="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 font-mono text-xs font-bold text-slate-200 hover:bg-white/20">
-            ✕
-          </button>
-        </div>
-      </div>
-      <div class="overflow-auto p-4 sm:p-6">
-        <pre id="blenderCodeBlock" class="rounded-xl border border-white/10 bg-slate-950/95 p-4 font-mono text-[11px] sm:text-xs leading-relaxed text-emerald-200 overflow-x-auto"></pre>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const BLENDER_PY_SCRIPT = `import bpy, math
-from mathutils import Vector
-
-bpy.ops.wm.read_factory_settings(use_empty=True)
-scene = bpy.context.scene
-scene.name = "Koyo_Valley_Scene"
-scene.render.engine = 'CYCLES'
-scene.cycles.device = 'GPU'
-scene.cycles.samples = 128
-scene.cycles.use_denoising = True
-scene.render.resolution_x = 3840
-scene.render.resolution_y = 2160
-
-world = bpy.data.worlds.new("Koyo_World")
-scene.world = world
-world.use_nodes = True
-nodes = world.node_tree.nodes
-links = world.node_tree.links
-nodes.clear()
-
-out_node = nodes.new("ShaderNodeOutputWorld")
-bg_node = nodes.new("ShaderNodeBackground")
-sky_node = nodes.new("ShaderNodeTexSky")
-sky_node.sky_type = 'NISHITA'
-sky_node.sun_elevation = math.radians(24)
-sky_node.sun_rotation = math.radians(52)
-bg_node.inputs["Strength"].default_value = 0.65
-links.new(sky_node.outputs["Color"], bg_node.inputs["Color"])
-links.new(bg_node.outputs["Background"], out_node.inputs["Surface"])
-
-def make_mat(name, color, rough=0.55, metal=0.0, emit=(0,0,0,1), emit_str=0.0):
-    mat = bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = color
-    bsdf.inputs["Roughness"].default_value = rough
-    bsdf.inputs["Metallic"].default_value = metal
-    if emit_str > 0.0 and "Emission Color" in bsdf.inputs:
-        bsdf.inputs["Emission Color"].default_value = emit
-        bsdf.inputs["Emission Strength"].default_value = emit_str
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    return mat
-
-mat_grass = make_mat("Moss_Valley_Ground", (0.11, 0.24, 0.09, 1.0), 0.88)
-mat_wood = make_mat("Cedar_Timber", (0.22, 0.11, 0.05, 1.0), 0.62)
-mat_roof = make_mat("Kawara_Dark_Tile", (0.06, 0.07, 0.09, 1.0), 0.38, 0.25)
-mat_shoji = make_mat("Shoji_Paper_Glow", (0.96, 0.88, 0.68, 1.0), 0.72, 0.0, (1.0, 0.68, 0.28, 1.0), 1.4)
-mat_water = make_mat("Waterfall_Stream", (0.28, 0.68, 0.78, 1.0), 0.08)
-mat_stone = make_mat("Andesite_Stone", (0.25, 0.27, 0.29, 1.0), 0.82)
-
-bpy.ops.mesh.primitive_grid_add(x_subdivisions=64, y_subdivisions=64, size=80, location=(0, 0, 0))
-bpy.context.active_object.data.materials.append(mat_grass)
-
-bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 14, 5.5))
-cliff = bpy.context.active_object
-cliff.scale = (14, 5.0, 7.0)
-cliff.data.materials.append(mat_stone)
-
-bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 7.0, 1.5))
-wf = bpy.context.active_object
-wf.scale = (5.2, 14.0, 1.0)
-wf.rotation_euler = (math.radians(78), 0, 0)
-wf.data.materials.append(mat_water)
-
-def build_house(name, loc, rot_z=0.0):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(loc[0], loc[1], loc[2] + 1.4))
-    body = bpy.context.active_object
-    body.name = name
-    body.scale = (6.2, 4.4, 2.8)
-    body.rotation_euler = (0, 0, rot_z)
-    body.data.materials.append(mat_wood)
-
-    bpy.ops.mesh.primitive_cone_add(vertices=4, depth=1.8, radius1=5.4, radius2=0.35, location=(loc[0], loc[1], loc[2] + 3.5))
-    roof = bpy.context.active_object
-    roof.scale = (1.15, 0.85, 1.0)
-    roof.rotation_euler = (0, 0, rot_z + math.radians(45))
-    roof.data.materials.append(mat_roof)
-
-build_house("Minka_West", (-8.5, -3.5, 0.0), math.radians(22))
-build_house("Minka_East", (9.0, -7.5, 0.0), math.radians(-26))
-
-bpy.ops.object.camera_add(location=(16.5, -21.0, 11.5))
-cam = bpy.context.active_object
-scene.camera = cam
-cam.rotation_euler = (Vector((0.0, -2.0, 2.5)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
-
-bpy.ops.object.light_add(type='SUN', location=(12.0, -14.0, 22.0))
-sun = bpy.context.active_object
-sun.data.energy = 3.2
-`;
-
-    function showFatalError(message) {
-      const box = document.getElementById("errorBox");
-      const msg = document.getElementById("errorMsg");
-      if (msg) msg.textContent = message;
-      if (box) {
-        box.classList.remove("hidden");
-        box.classList.add("flex");
-      }
+const lineGeo = new THREE.BoxGeometry(0.4, 0.02, 2);
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffcc33 });
+const lineCount = CITY_SIZE * CITY_SIZE * 6;
+const lines = new THREE.InstancedMesh(lineGeo, lineMat, lineCount);
+let li = 0;
+const m4 = new THREE.Matrix4();
+for (let i = -CITY_SIZE; i < CITY_SIZE; i++) {
+  for (let j = -CITY_SIZE; j < CITY_SIZE; j++) {
+    const cx = i * STEP + STEP / 2;
+    const cz = j * STEP + STEP / 2;
+    for (let k = -2; k <= 2; k++) {
+      m4.makeTranslation(cx + k * 3, 0.02, cz - BLOCK / 2 - ROAD / 2);
+      lines.setMatrixAt(li++, m4);
+      m4.makeTranslation(cx + k * 3, 0.02, cz + BLOCK / 2 + ROAD / 2);
+      lines.setMatrixAt(li++, m4);
     }
+  }
+}
+lines.instanceMatrix.needsUpdate = true;
+scene.add(lines);
 
-    function showToast(msg, isError = false) {
-      const banner = document.getElementById("toastBanner");
-      const text = document.getElementById("toastText");
-      text.textContent = msg;
-      banner.className = `pointer-events-none fixed top-24 left-1/2 z-40 hidden -translate-x-1/2 rounded-full border px-4 py-2 font-mono text-xs font-semibold shadow-2xl backdrop-blur-md ${
-        isError
-          ? "border-rose-400/60 bg-rose-950/90 text-rose-200"
-          : "border-amber-300/45 bg-slate-950/90 text-amber-200"
-      }`;
-      banner.classList.remove("hidden");
-      clearTimeout(window.__toastTimeout);
-      window.__toastTimeout = setTimeout(() => banner.classList.add("hidden"), 2200);
-    }
+const palette = [0x3a4a6b, 0x4a5a7b, 0x5a6a8b, 0x6a7a9b, 0x2a3a5b, 0x556677, 0x667788];
+const buildingPositions = [];
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const perColor = 500;
+const buildingMeshes = palette.map(c => {
+  const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+  const mesh = new THREE.InstancedMesh(boxGeo, mat, perColor);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.count = 0;
+  scene.add(mesh);
+  return mesh;
+});
 
-    // ---------------- PROCEDURAL SOUND ENGINE ----------------
-    class ValleySoundscape {
-      constructor() {
-        this.ctx = null;
-        this.masterGain = null;
-        this.enabled = false;
-        this.chimeTimer = null;
+const windowMat = new THREE.MeshBasicMaterial({ color: 0xffddaa });
+const windowGeo = new THREE.PlaneGeometry(1, 1);
+const windowMesh = new THREE.InstancedMesh(windowGeo, windowMat, 5000);
+windowMesh.count = 0;
+scene.add(windowMesh);
+let windowIdx = 0;
+
+for (let i = -CITY_SIZE; i < CITY_SIZE; i++) {
+  for (let j = -CITY_SIZE; j < CITY_SIZE; j++) {
+    const cx = i * STEP + STEP / 2;
+    const cz = j * STEP + STEP / 2;
+    const nBuildings = 1 + Math.floor(Math.random() * 3);
+    for (let b = 0; b < nBuildings; b++) {
+      const bw = 4 + Math.random() * 8;
+      const bd = 4 + Math.random() * 8;
+      const bh = 10 + Math.random() * 40;
+      const ox = (Math.random() - 0.5) * (BLOCK - bw);
+      const oz = (Math.random() - 0.5) * (BLOCK - bd);
+      const px = cx + ox;
+      const pz = cz + oz;
+
+      const colorIdx = Math.floor(Math.random() * palette.length);
+      const inst = buildingMeshes[colorIdx];
+      if (inst.count < perColor) {
+        m4.compose(
+          new THREE.Vector3(px, bh / 2, pz),
+          new THREE.Quaternion(),
+          new THREE.Vector3(bw, bh, bd)
+        );
+        inst.setMatrixAt(inst.count++, m4);
       }
-      toggle() {
-        if (!this.enabled) {
-          this.start();
-          return true;
-        } else {
-          this.stop();
-          return false;
-        }
-      }
-      start() {
-        try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!this.ctx) {
-            this.ctx = new AudioCtx();
-            this.masterGain = this.ctx.createGain();
-            this.masterGain.gain.value = 0.001;
-            this.masterGain.connect(this.ctx.destination);
+      buildingPositions.push({ x: px, z: pz, w: bw, h: bh, d: bd });
 
-            const bufferSize = this.ctx.sampleRate * 3;
-            const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-            const output = noiseBuffer.getChannelData(0);
-            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-            for (let i = 0; i < bufferSize; i++) {
-              const white = Math.random() * 2 - 1;
-              b0 = 0.99886 * b0 + white * 0.0555179;
-              b1 = 0.99332 * b1 + white * 0.0750759;
-              b2 = 0.96900 * b2 + white * 0.1538520;
-              b3 = 0.86650 * b3 + white * 0.3104856;
-              b4 = 0.55000 * b4 + white * 0.5329522;
-              b5 = -0.7616 * b5 - white * 0.0168980;
-              output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
-              b6 = white * 0.115926;
-            }
+      const floors = Math.floor(bh / 3);
+      for (let f = 1; f < floors; f++) {
+        for (let s = 0; s < 4; s++) {
+          if (Math.random() > 0.4) continue;
+          if (windowIdx >= 5000) break;
+          const wy = f * 3;
+          const side = Math.floor(Math.random() * 4);
+          let wx = px, wz = pz, ry = 0;
+          if (side === 0) { wx = px + bw / 2 + 0.01; ry = Math.PI / 2; }
+          if (side === 1) { wx = px - bw / 2 - 0.01; ry = -Math.PI / 2; }
+          if (side === 2) { wz = pz + bd / 2 + 0.01; ry = 0; }
+          if (side === 3) { wz = pz - bd / 2 - 0.01; ry = Math.PI; }
+          if (side < 2) wz += (Math.random() - 0.5) * (bd - 2);
+          else wx += (Math.random() - 0.5) * (bw - 2);
 
-            const waterSource = this.ctx.createBufferSource();
-            waterSource.buffer = noiseBuffer;
-            waterSource.loop = true;
-
-            const waterFilter = this.ctx.createBiquadFilter();
-            waterFilter.type = "bandpass";
-            waterFilter.frequency.value = 640;
-            waterFilter.Q.value = 0.55;
-
-            const waterGain = this.ctx.createGain();
-            waterGain.gain.value = 0.45;
-
-            waterSource.connect(waterFilter);
-            waterFilter.connect(waterGain);
-            waterGain.connect(this.masterGain);
-            waterSource.start();
-          }
-
-          if (this.ctx.state === "suspended") this.ctx.resume();
-          this.masterGain.gain.setTargetAtTime(0.65, this.ctx.currentTime, 0.25);
-          this.enabled = true;
-
-          const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-          const playChime = () => {
-            if (!this.enabled || !this.ctx) return;
-            const now = this.ctx.currentTime;
-            const freq = notes[Math.floor(Math.random() * notes.length)];
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(freq, now);
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(0.08, now + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
-            osc.connect(gain);
-            gain.connect(this.masterGain);
-            osc.start(now);
-            osc.stop(now + 2.7);
-          };
-          playChime();
-          this.chimeTimer = setInterval(playChime, 4800);
-        } catch (e) {
-          showToast("Trình duyệt chặn phát âm thanh tự động.", true);
-        }
-      }
-      stop() {
-        this.enabled = false;
-        if (this.chimeTimer) {
-          clearInterval(this.chimeTimer);
-          this.chimeTimer = null;
-        }
-        if (this.masterGain && this.ctx) {
-          this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
+          m4.compose(
+            new THREE.Vector3(wx, wy, wz),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)),
+            new THREE.Vector3(1.2, 1.6, 1)
+          );
+          windowMesh.setMatrixAt(windowIdx++, m4);
         }
       }
     }
-
-    const soundscape = new ValleySoundscape();
-
-    if (typeof THREE === "undefined") {
-      showFatalError("Không tải được thư viện Three.js. Hãy kiểm tra kết nối mạng hoặc trình chặn quảng cáo.");
-    } else {
-      try {
-        function createNoiseCanvasTexture(baseHex, accentHex, repeatX = 4, repeatY = 4, bumpMode = false) {
-          const size = 256;
-          const c = document.createElement("canvas");
-          c.width = size;
-          c.height = size;
-          const ctx = c.getContext("2d");
-          ctx.fillStyle = baseHex;
-          ctx.fillRect(0, 0, size, size);
-
-          for (let i = 0; i < 3200; i++) {
-            const x = Math.random() * size;
-            const y = Math.random() * size;
-            const r = 0.8 + Math.random() * 2.2;
-            ctx.fillStyle = bumpMode
-              ? (Math.random() > 0.5 ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.14)")
-              : (Math.random() > 0.45 ? accentHex : "rgba(0,0,0,0.08)");
-            ctx.globalAlpha = 0.16 + Math.random() * 0.24;
-            ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1;
-
-          const tex = new THREE.CanvasTexture(c);
-          tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.RepeatWrapping;
-          tex.repeat.set(repeatX, repeatY);
-          if (!bumpMode) tex.encoding = THREE.sRGBEncoding;
-          return tex;
-        }
-
-        function createWaterfallTexture() {
-          const c = document.createElement("canvas");
-          c.width = 256;
-          c.height = 512;
-          const ctx = c.getContext("2d");
-          const grad = ctx.createLinearGradient(0, 0, 0, 512);
-          grad.addColorStop(0, "rgba(224, 247, 250, 0.92)");
-          grad.addColorStop(0.5, "rgba(125, 211, 252, 0.72)");
-          grad.addColorStop(1, "rgba(240, 249, 255, 0.95)");
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, 256, 512);
-
-          for (let i = 0; i < 180; i++) {
-            const x = Math.random() * 256;
-            const y = Math.random() * 512;
-            const w = 1.5 + Math.random() * 4.5;
-            const h = 45 + Math.random() * 140;
-            ctx.fillStyle = Math.random() > 0.35 ? "rgba(255,255,255,0.55)" : "rgba(186,230,253,0.35)";
-            ctx.fillRect(x, y, w, h);
-          }
-
-          const tex = new THREE.CanvasTexture(c);
-          tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.RepeatWrapping;
-          tex.repeat.set(1.2, 2.2);
-          tex.encoding = THREE.sRGBEncoding;
-          return tex;
-        }
-
-        function createShojiScreenTexture() {
-          const c = document.createElement("canvas");
-          c.width = 256;
-          c.height = 256;
-          const ctx = c.getContext("2d");
-          ctx.fillStyle = "#f6ebd4";
-          ctx.fillRect(0, 0, 256, 256);
-          ctx.strokeStyle = "#3b2314";
-          ctx.lineWidth = 6;
-          ctx.strokeRect(3, 3, 250, 250);
-          ctx.lineWidth = 3;
-          for (let x = 64; x < 256; x += 64) {
-            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
-          }
-          for (let y = 42; y < 256; y += 42) {
-            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
-          }
-          const tex = new THREE.CanvasTexture(c);
-          tex.encoding = THREE.sRGBEncoding;
-          return tex;
-        }
-
-        const canvas = document.getElementById("sceneCanvas");
-        const renderer = new THREE.WebGLRenderer({
-          canvas,
-          antialias: true,
-          powerPreference: "high-performance",
-        });
-
-        canvas.addEventListener("webglcontextlost", (e) => {
-          e.preventDefault();
-          showFatalError("Ngữ cảnh WebGL bị mất do bộ nhớ đồ họa trên thiết bị. Hãy tải lại trang.");
-        });
-
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.08;
-        renderer.outputEncoding = THREE.sRGBEncoding;
-
-        let highDpi4kMode = false;
-        function applyPixelRatio() {
-          const nativeDpr = window.devicePixelRatio || 1;
-          const targetDpr = highDpi4kMode ? Math.min(3.0, Math.max(2.0, nativeDpr * 1.5)) : Math.min(1.5, nativeDpr);
-          renderer.setPixelRatio(targetDpr);
-          const specLabel = document.getElementById("renderSpecLabel");
-          if (specLabel) {
-            specLabel.textContent = highDpi4kMode
-              ? `Độ phân giải: 4K / High-DPI (${targetDpr.toFixed(1)}x DPR) • ACES Filmic PBR`
-              : `Độ phân giải: Chuẩn (${targetDpr.toFixed(1)}x DPR) • ACES Filmic PBR`;
-          }
-        }
-        applyPixelRatio();
-
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x88b4d8);
-        scene.fog = new THREE.FogExp2(0x9dc2dc, 0.011);
-
-        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.15, 220);
-
-        const hemiLight = new THREE.HemisphereLight(0xcbe5ff, 0x2d4224, 0.95);
-        scene.add(hemiLight);
-
-        const sunLight = new THREE.DirectionalLight(0xfff2d6, 2.2);
-        sunLight.position.set(22, 34, 18);
-        sunLight.castShadow = true;
-        sunLight.shadow.mapSize.set(2048, 2048);
-        sunLight.shadow.camera.near = 2;
-        sunLight.shadow.camera.far = 95;
-        const dShadow = 34;
-        sunLight.shadow.camera.left = -dShadow;
-        sunLight.shadow.camera.right = dShadow;
-        sunLight.shadow.camera.top = dShadow;
-        sunLight.shadow.camera.bottom = -dShadow;
-        sunLight.shadow.bias = -0.0005;
-        scene.add(sunLight);
-
-        const poolLight = new THREE.PointLight(0x7dd3fc, 1.4, 24);
-        poolLight.position.set(0, 2.5, 5.5);
-        scene.add(poolLight);
-
-        const grassTex = createNoiseCanvasTexture("#3b662c", "#548738", 18, 18, false);
-        const grassBump = createNoiseCanvasTexture("#777777", "#aaaaaa", 18, 18, true);
-        const grassMat = new THREE.MeshStandardMaterial({
-          map: grassTex,
-          bumpMap: grassBump,
-          bumpScale: 0.08,
-          roughness: 0.88,
-          metalness: 0.04,
-        });
-
-        const woodTex = createNoiseCanvasTexture("#4a2914", "#6b3d1e", 3, 3, false);
-        const woodBump = createNoiseCanvasTexture("#808080", "#b5b5b5", 3, 3, true);
-        const cedarMat = new THREE.MeshStandardMaterial({
-          map: woodTex,
-          bumpMap: woodBump,
-          bumpScale: 0.04,
-          roughness: 0.62,
-          metalness: 0.06,
-        });
-
-        const darkWoodMat = new THREE.MeshStandardMaterial({
-          color: 0x2a180d,
-          bumpMap: woodBump,
-          bumpScale: 0.03,
-          roughness: 0.56,
-          metalness: 0.1,
-        });
-
-        const roofTileMat = new THREE.MeshStandardMaterial({
-          color: 0x1c2128,
-          bumpMap: grassBump,
-          bumpScale: 0.06,
-          roughness: 0.36,
-          metalness: 0.32,
-        });
-
-        const stoneTex = createNoiseCanvasTexture("#565e66", "#78828c", 4, 4, false);
-        const stoneMat = new THREE.MeshStandardMaterial({
-          map: stoneTex,
-          bumpMap: grassBump,
-          bumpScale: 0.09,
-          roughness: 0.84,
-          metalness: 0.08,
-        });
-
-        const shojiTex = createShojiScreenTexture();
-        const shojiMat = new THREE.MeshStandardMaterial({
-          map: shojiTex,
-          emissiveMap: shojiTex,
-          emissive: new THREE.Color(0xffb347),
-          emissiveIntensity: 0.45,
-          roughness: 0.65,
-        });
-
-        const chochinMat = new THREE.MeshStandardMaterial({
-          color: 0xffd599,
-          emissive: new THREE.Color(0xff8c24),
-          emissiveIntensity: 1.35,
-          roughness: 0.45,
-        });
-
-        const waterfallTex = createWaterfallTexture();
-        const riverTex = createNoiseCanvasTexture("#1d6f8a", "#67e8f9", 2, 10, false);
-
-        const lanternLights = [];
-        const swayingFoliage = [];
-        let mistAttr = null;
-
-        function buildValleyScene() {
-          const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), grassMat);
-          ground.rotation.x = -Math.PI / 2;
-          ground.receiveShadow = true;
-          scene.add(ground);
-
-          const hillCoords = [
-            [-28, 4.5, -24, 15, 9, 13],
-            [28, 5.0, -24, 16, 10, 14],
-            [-34, 3.5, 4, 14, 7, 16],
-            [34, 3.8, 2, 15, 7.5, 16],
-            [0, 11.5, -29, 22, 23, 12],
-          ];
-          hillCoords.forEach(([x, y, z, sx, sy, sz]) => {
-            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 2), stoneMat);
-            rock.position.set(x, y, z);
-            rock.scale.set(sx, sy, sz);
-            rock.castShadow = true;
-            rock.receiveShadow = true;
-            scene.add(rock);
-          });
-
-          const cliffWall = new THREE.Mesh(new THREE.BoxGeometry(11, 13.5, 5.5), stoneMat);
-          cliffWall.position.set(0, 6.75, -15.5);
-          cliffWall.castShadow = true;
-          cliffWall.receiveShadow = true;
-          scene.add(cliffWall);
-
-          [-4.8, 4.8].forEach((bx) => {
-            const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 1), stoneMat);
-            boulder.position.set(bx, 1.3, -12.6);
-            boulder.scale.set(1.2, 0.85, 1.1);
-            boulder.castShadow = true;
-            boulder.receiveShadow = true;
-            scene.add(boulder);
-          });
-
-          const waterfallMat = new THREE.MeshStandardMaterial({
-            map: waterfallTex,
-            color: 0xd8f3ff,
-            emissive: new THREE.Color(0x67e8f9),
-            emissiveIntensity: 0.22,
-            transparent: true,
-            opacity: 0.88,
-            roughness: 0.12,
-            metalness: 0.05,
-            side: THREE.DoubleSide,
-          });
-          const waterfallMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 12.2, 12, 24), waterfallMat);
-          waterfallMesh.position.set(0, 6.1, -12.55);
-          waterfallMesh.rotation.x = 0.06;
-          scene.add(waterfallMesh);
-
-          const riverMat = new THREE.MeshStandardMaterial({
-            map: riverTex,
-            color: 0x5cc8e6,
-            roughness: 0.14,
-            metalness: 0.25,
-            transparent: true,
-            opacity: 0.92,
-          });
-          const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 42, 16, 48), riverMat);
-          riverMesh.rotation.x = -Math.PI / 2;
-          riverMesh.position.set(0, 0.06, 7.5);
-          scene.add(riverMesh);
-
-          const mistCount = 240;
-          const mistPositions = new Float32Array(mistCount * 3);
-          for (let i = 0; i < mistCount; i++) {
-            mistPositions[i * 3] = (Math.random() - 0.5) * 6.5;
-            mistPositions[i * 3 + 1] = 0.2 + Math.random() * 3.8;
-            mistPositions[i * 3 + 2] = -12.2 + (Math.random() - 0.5) * 4.5;
-          }
-          const mistGeo = new THREE.BufferGeometry();
-          mistGeo.setAttribute("position", new THREE.BufferAttribute(mistPositions, 3));
-          mistAttr = mistGeo.attributes.position;
-          const mistMat = new THREE.PointsMaterial({
-            color: 0xe0f2fe,
-            size: 0.28,
-            transparent: true,
-            opacity: 0.55,
-            depthWrite: false,
-          });
-          scene.add(new THREE.Points(mistGeo, mistMat));
-
-          const bridgeGroup = new THREE.Group();
-          bridgeGroup.position.set(0, 0.45, -1.5);
-          const plankCount = 15;
-          for (let i = 0; i < plankCount; i++) {
-            const t = i / (plankCount - 1) - 0.5;
-            const archY = Math.cos(t * Math.PI * 0.85) * 0.65;
-            const plank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.42), cedarMat);
-            plank.position.set(0, archY, t * 6.4);
-            plank.castShadow = true;
-            plank.receiveShadow = true;
-            bridgeGroup.add(plank);
-          }
-          [-1.45, 1.45].forEach((rx) => {
-            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 6.6), darkWoodMat);
-            rail.position.set(rx, 0.95, 0);
-            rail.rotation.x = 0.04;
-            bridgeGroup.add(rail);
-            [-2.9, 0, 2.9].forEach((pz) => {
-              const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), darkWoodMat);
-              post.position.set(rx, 0.55, pz);
-              post.castShadow = true;
-              bridgeGroup.add(post);
-            });
-          });
-          scene.add(bridgeGroup);
-
-          const g = new THREE.Group();
-          g.position.set(0, 0, -7.2);
-          [-1.65, 1.65].forEach((px) => {
-            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 4.1, 12), stoneMat);
-            pillar.position.set(px, 2.05, 0);
-            pillar.castShadow = true;
-            pillar.receiveShadow = true;
-            g.add(pillar);
-          });
-          const nuki = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 0.34), stoneMat);
-          nuki.position.set(0, 3.25, 0);
-          nuki.castShadow = true;
-          g.add(nuki);
-          const kasagi = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.32, 0.52), roofTileMat);
-          kasagi.position.set(0, 4.05, 0);
-          kasagi.castShadow = true;
-          g.add(kasagi);
-          scene.add(g);
-
-          function createJapaneseHouse(x, z, rotY, width = 6.4, depth = 4.6) {
-            const house = new THREE.Group();
-            house.position.set(x, 0, z);
-            house.rotation.y = rotY;
-
-            const base = new THREE.Mesh(new THREE.BoxGeometry(width + 0.6, 0.45, depth + 0.6), stoneMat);
-            base.position.set(0, 0.225, 0);
-            base.castShadow = true;
-            base.receiveShadow = true;
-            house.add(base);
-
-            const core = new THREE.Mesh(new THREE.BoxGeometry(width, 2.8, depth), cedarMat);
-            core.position.set(0, 1.85, 0);
-            core.castShadow = true;
-            core.receiveShadow = true;
-            house.add(core);
-
-            const shojiPanel = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 1.75, 0.12), shojiMat);
-            shojiPanel.position.set(0, 1.55, depth / 2 + 0.04);
-            house.add(shojiPanel);
-
-            const engawa = new THREE.Mesh(new THREE.BoxGeometry(width + 0.8, 0.42, 1.15), darkWoodMat);
-            engawa.position.set(0, 0.55, depth / 2 + 0.55);
-            engawa.castShadow = true;
-            engawa.receiveShadow = true;
-            house.add(engawa);
-
-            const roof = new THREE.Mesh(
-              new THREE.ConeGeometry(Math.max(width, depth) * 0.86, 2.15, 4),
-              roofTileMat
-            );
-            roof.position.set(0, 4.15, 0.15);
-            roof.rotation.y = Math.PI / 4;
-            roof.scale.set(1.12, 1.0, 0.88);
-            roof.castShadow = true;
-            house.add(roof);
-
-            const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), chochinMat);
-            lantern.scale.set(0.85, 1.35, 0.85);
-            lantern.position.set(-width * 0.36, 2.55, depth / 2 + 0.85);
-            house.add(lantern);
-
-            const pLight = new THREE.PointLight(0xff9d3b, 1.25, 11);
-            pLight.position.set(-width * 0.36, 2.35, depth / 2 + 1.1);
-            house.add(pLight);
-            lanternLights.push(pLight);
-
-            scene.add(house);
-          }
-
-          createJapaneseHouse(-9.5, -4.5, 0.38, 6.6, 4.8);
-          createJapaneseHouse(9.8, -6.5, -0.44, 6.4, 4.6);
-          createJapaneseHouse(-11.5, 6.5, 0.62, 6.0, 4.4);
-          createJapaneseHouse(11.2, 5.5, -0.55, 6.2, 4.5);
-
-          function createStoneLantern(x, z) {
-            const lGroup = new THREE.Group();
-            lGroup.position.set(x, 0, z);
-            const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.35, 6), stoneMat);
-            ped.position.y = 0.175;
-            ped.castShadow = true;
-            lGroup.add(ped);
-            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.05, 8), stoneMat);
-            shaft.position.y = 0.85;
-            shaft.castShadow = true;
-            lGroup.add(shaft);
-            const firebox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.42), chochinMat);
-            firebox.position.y = 1.52;
-            lGroup.add(firebox);
-            const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.42, 6), stoneMat);
-            cap.position.y = 1.9;
-            cap.castShadow = true;
-            lGroup.add(cap);
-            const glow = new THREE.PointLight(0xffb35c, 0.7, 7.5);
-            glow.position.y = 1.55;
-            lGroup.add(glow);
-            lanternLights.push(glow);
-            scene.add(lGroup);
-          }
-
-          createStoneLantern(-2.3, -9.2);
-          createStoneLantern(2.3, -9.2);
-          createStoneLantern(-4.2, 4.2);
-          createStoneLantern(4.2, 4.2);
-
-          const mapleMat = new THREE.MeshStandardMaterial({ color: 0xc93b2b, roughness: 0.72 });
-          const sakuraMat = new THREE.MeshStandardMaterial({ color: 0xf4a8c0, roughness: 0.72 });
-          const pineMat = new THREE.MeshStandardMaterial({ color: 0x1e4628, roughness: 0.8 });
-
-          function createTree(x, z, scale, foliageMat, isPine = false) {
-            const tree = new THREE.Group();
-            tree.position.set(x, 0, z);
-            tree.scale.setScalar(scale);
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 2.8, 8), darkWoodMat);
-            trunk.position.y = 1.4;
-            trunk.castShadow = true;
-            tree.add(trunk);
-
-            const crownGroup = new THREE.Group();
-            crownGroup.position.y = 2.9;
-            if (isPine) {
-              [0, 0.9, 1.75].forEach((py, idx) => {
-                const tier = new THREE.Mesh(new THREE.ConeGeometry(1.75 - idx * 0.35, 1.5, 7), foliageMat);
-                tier.position.y = py;
-                tier.castShadow = true;
-                crownGroup.add(tier);
-              });
-            } else {
-              [
-                [0, 0.4, 0, 1.55],
-                [-0.95, 0.15, 0.4, 1.15],
-                [0.95, 0.2, -0.35, 1.2],
-                [0.1, 1.05, 0.2, 1.05],
-              ].forEach(([px, py, pz, r]) => {
-                const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), foliageMat);
-                puff.position.set(px, py, pz);
-                puff.scale.y = 0.75;
-                puff.castShadow = true;
-                crownGroup.add(puff);
-              });
-            }
-            tree.add(crownGroup);
-            scene.add(tree);
-            swayingFoliage.push({
-              obj: crownGroup,
-              phase: Math.random() * Math.PI * 2,
-              amp: isPine ? 0.015 : 0.028,
-            });
-          }
-
-          createTree(-6.5, -11.5, 1.25, mapleMat, false);
-          createTree(6.8, -11.2, 1.3, mapleMat, false);
-          createTree(-15.5, -1.0, 1.15, sakuraMat, false);
-          createTree(15.2, -1.5, 1.2, sakuraMat, false);
-          createTree(-6.8, 7.5, 1.1, sakuraMat, false);
-          createTree(7.2, 8.2, 1.15, mapleMat, false);
-          createTree(-16.5, -13.5, 1.45, pineMat, true);
-          createTree(16.2, -13.0, 1.4, pineMat, true);
-          createTree(-14.0, 13.5, 1.25, pineMat, true);
-          createTree(14.5, 13.0, 1.2, pineMat, true);
-        }
-
-        buildValleyScene();
-
-        const cameraPresets = {
-          overview: { pos: new THREE.Vector3(17.5, 11.5, 18.5), target: new THREE.Vector3(0, 2.2, -4.5), label: "Toàn cảnh làng" },
-          waterfall: { pos: new THREE.Vector3(6.8, 4.2, 5.2), target: new THREE.Vector3(0, 4.5, -12.5), label: "Thác nước & Cầu gỗ" },
-          houses: { pos: new THREE.Vector3(-3.8, 3.2, 4.8), target: new THREE.Vector3(-9.5, 2.2, -4.5), label: "Nhà cổ & Đèn lồng" },
-          walk: { pos: new THREE.Vector3(0, 1.75, 11.5), target: new THREE.Vector3(0, 2.1, -6.0), label: "Góc nhìn đi bộ" },
-        };
-
-        const orbitTarget = new THREE.Vector3(0, 2.2, -4.5);
-        const desiredCamPos = new THREE.Vector3(17.5, 11.5, 18.5);
-        const desiredOrbitTarget = new THREE.Vector3(0, 2.2, -4.5);
-        let smoothCameraLerp = true;
-
-        function setCameraPreset(key) {
-          const preset = cameraPresets[key];
-          if (!preset) return;
-          desiredCamPos.copy(preset.pos);
-          desiredOrbitTarget.copy(preset.target);
-          smoothCameraLerp = true;
-          document.querySelectorAll(".preset-btn").forEach((btn) => {
-            btn.classList.toggle("active", btn.dataset.cam === key);
-          });
-          showToast(`Góc máy: ${preset.label}`);
-        }
-
-        // Orbit, Pan & Pinch Zoom (Mouse + Touch)
-        let pointerDown = false;
-        let pointerButton = 0;
-        let prevX = 0;
-        let prevY = 0;
-        let pinchStartDist = 0;
-
-        function getTouchDistance(t1, t2) {
-          return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-        }
-
-        canvas.addEventListener("pointerdown", (e) => {
-          pointerDown = true;
-          pointerButton = e.button;
-          prevX = e.clientX;
-          prevY = e.clientY;
-          smoothCameraLerp = false;
-        });
-
-        window.addEventListener("pointermove", (e) => {
-          if (!pointerDown) return;
-          const dx = e.clientX - prevX;
-          const dy = e.clientY - prevY;
-          prevX = e.clientX;
-          prevY = e.clientY;
-
-          const offset = camera.position.clone().sub(orbitTarget);
-          if (pointerButton === 2 || e.shiftKey) {
-            const right = new THREE.Vector3().crossVectors(camera.up, offset).normalize().negate();
-            const up = new THREE.Vector3().crossVectors(offset, right).normalize();
-            const panSpeed = offset.length() * 0.0014;
-            const panVec = new THREE.Vector3().addScaledVector(right, -dx * panSpeed).addScaledVector(up, dy * panSpeed);
-            camera.position.add(panVec);
-            orbitTarget.add(panVec);
-            desiredCamPos.copy(camera.position);
-            desiredOrbitTarget.copy(orbitTarget);
-          } else {
-            const spherical = new THREE.Spherical().setFromVector3(offset);
-            spherical.theta -= dx * 0.0068;
-            spherical.phi -= dy * 0.0068;
-            spherical.phi = Math.max(0.18, Math.min(Math.PI * 0.485, spherical.phi));
-            offset.setFromSpherical(spherical);
-            camera.position.copy(orbitTarget).add(offset);
-            desiredCamPos.copy(camera.position);
-          }
-          camera.lookAt(orbitTarget);
-        });
-
-        window.addEventListener("pointerup", () => {
-          pointerDown = false;
-        });
-
-        canvas.addEventListener("touchstart", (e) => {
-          if (e.touches.length === 2) {
-            pointerDown = false;
-            pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
-          }
-        }, { passive: true });
-
-        canvas.addEventListener("touchmove", (e) => {
-          if (e.touches.length === 2) {
-            const dist = getTouchDistance(e.touches[0], e.touches[1]);
-            if (pinchStartDist > 0) {
-              const ratio = pinchStartDist / dist;
-              const offset = camera.position.clone().sub(orbitTarget);
-              offset.setLength(Math.max(3.5, Math.min(48, offset.length() * ratio)));
-              camera.position.copy(orbitTarget).add(offset);
-              desiredCamPos.copy(camera.position);
-              camera.lookAt(orbitTarget);
-            }
-            pinchStartDist = dist;
-          }
-        }, { passive: true });
-
-        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-
-        canvas.addEventListener("wheel", (e) => {
-          e.preventDefault();
-          smoothCameraLerp = false;
-          const offset = camera.position.clone().sub(orbitTarget);
-          const factor = e.deltaY > 0 ? 1.1 : 0.9;
-          offset.setLength(Math.max(3.5, Math.min(48, offset.length() * factor)));
-          camera.position.copy(orbitTarget).add(offset);
-          desiredCamPos.copy(camera.position);
-          camera.lookAt(orbitTarget);
-        }, { passive: false });
-
-        const moodConfigs = {
-          day: {
-            bg: 0x88b4d8, fog: 0x9dc2dc, fogDensity: 0.011,
-            hemiSky: 0xdbeeff, hemiGround: 0x354d2b, hemiInt: 1.0,
-            sunColor: 0xfff3d6, sunInt: 2.25, sunPos: [22, 34, 18],
-            lanternInt: 1.1, shojiEmissive: 0.35, label: "Ban ngày",
-          },
-          golden: {
-            bg: 0xe08952, fog: 0xe69c67, fogDensity: 0.013,
-            hemiSky: 0xffbe85, hemiGround: 0x3d2618, hemiInt: 0.9,
-            sunColor: 0xff9d42, sunInt: 2.6, sunPos: [-28, 12, -16],
-            lanternInt: 1.9, shojiEmissive: 0.95, label: "Hoàng hôn",
-          },
-          night: {
-            bg: 0x09111e, fog: 0x0d1829, fogDensity: 0.015,
-            hemiSky: 0x334e78, hemiGround: 0x0b120e, hemiInt: 0.55,
-            sunColor: 0x7da4e8, sunInt: 0.65, sunPos: [16, 26, -14],
-            lanternInt: 3.1, shojiEmissive: 1.55, label: "Ban đêm",
-          },
-        };
-
-        function applyLightingMood(moodKey) {
-          const cfg = moodConfigs[moodKey];
-          if (!cfg) return;
-          scene.background = new THREE.Color(cfg.bg);
-          scene.fog = new THREE.FogExp2(cfg.fog, cfg.fogDensity);
-          hemiLight.color.setHex(cfg.hemiSky);
-          hemiLight.groundColor.setHex(cfg.hemiGround);
-          hemiLight.intensity = cfg.hemiInt;
-          sunLight.color.setHex(cfg.sunColor);
-          sunLight.intensity = cfg.sunInt;
-          sunLight.position.set(...cfg.sunPos);
-          lanternLights.forEach((l) => (l.intensity = cfg.lanternInt));
-          shojiMat.emissiveIntensity = cfg.shojiEmissive;
-          document.querySelectorAll(".mood-btn").forEach((btn) => {
-            const active = btn.dataset.mood === moodKey;
-            btn.classList.toggle("ring-2", active);
-            btn.classList.toggle("ring-white", active);
-          });
-          showToast(`Ánh sáng: ${cfg.label}`);
-        }
-
-        applyLightingMood("day");
-
-        let lastTime = performance.now();
-        function animate(now) {
-          requestAnimationFrame(animate);
-          const dt = Math.min(0.05, (now - lastTime) / 1000);
-          lastTime = now;
-          const elapsed = now * 0.001;
-
-          if (smoothCameraLerp) {
-            camera.position.lerp(desiredCamPos, Math.min(1, dt * 3.2));
-            orbitTarget.lerp(desiredOrbitTarget, Math.min(1, dt * 3.2));
-            camera.lookAt(orbitTarget);
-          }
-
-          waterfallTex.offset.y -= dt * 1.45;
-          riverTex.offset.y -= dt * 0.65;
-
-          if (mistAttr) {
-            const arr = mistAttr.array;
-            for (let i = 0; i < arr.length; i += 3) {
-              arr[i + 1] += dt * 1.15;
-              arr[i] += Math.sin(elapsed * 2 + i) * dt * 0.35;
-              if (arr[i + 1] > 3.6) {
-                arr[i + 1] = 0.25;
-                arr[i] = (Math.random() - 0.5) * 5.2;
-              }
-            }
-            mistAttr.needsUpdate = true;
-          }
-
-          swayingFoliage.forEach((f) => {
-            f.obj.rotation.z = Math.sin(elapsed * 1.35 + f.phase) * f.amp;
-            f.obj.rotation.x = Math.cos(elapsed * 1.05 + f.phase) * f.amp * 0.7;
-          });
-
-          renderer.render(scene, camera);
-        }
-
-        window.addEventListener("resize", () => {
-          camera.aspect = window.innerWidth / window.innerHeight;
-          camera.updateProjectionMatrix();
-          renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        document.querySelectorAll(".preset-btn").forEach((btn) => {
-          btn.addEventListener("click", () => setCameraPreset(btn.dataset.cam));
-        });
-
-        document.querySelectorAll(".mood-btn").forEach((btn) => {
-          btn.addEventListener("click", () => applyLightingMood(btn.dataset.mood));
-        });
-
-        document.getElementById("btn4kToggle").addEventListener("click", (e) => {
-          highDpi4kMode = !highDpi4kMode;
-          applyPixelRatio();
-          e.currentTarget.textContent = highDpi4kMode ? "4K / High-DPI: BẬT" : "4K / High-DPI: TẮT";
-          showToast(highDpi4kMode ? "Đã bật chế độ render 4K / High-DPI!" : "Đã chuyển về độ phân giải chuẩn.");
-        });
-
-        document.getElementById("btnAudioToggle").addEventListener("click", (e) => {
-          const active = soundscape.toggle();
-          e.currentTarget.textContent = active ? "Âm thanh: BẬT" : "Âm thanh: TẮT";
-          showToast(active ? "Đang phát âm thanh thác nước & chuông gió." : "Đã tắt âm thanh.");
-        });
-
-        const blenderModal = document.getElementById("blenderModal");
-        document.getElementById("blenderCodeBlock").textContent = BLENDER_PY_SCRIPT;
-        document.getElementById("btnOpenBlenderModal").addEventListener("click", () => {
-          blenderModal.classList.remove("hidden");
-          blenderModal.classList.add("flex");
-        });
-        document.getElementById("btnCloseBlenderModal").addEventListener("click", () => {
-          blenderModal.classList.add("hidden");
-          blenderModal.classList.remove("flex");
-        });
-        document.getElementById("btnCopyBlenderScript").addEventListener("click", () => {
-          navigator.clipboard?.writeText(BLENDER_PY_SCRIPT);
-          showToast("Đã sao chép script Blender (.py)!");
-        });
-        document.getElementById("btnDownloadBlenderScript").addEventListener("click", () => {
-          const blob = new Blob([BLENDER_PY_SCRIPT], { type: "text/x-python;charset=utf-8" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "koyo_valley_blender.py";
-          a.click();
-          URL.revokeObjectURL(url);
-          showToast("Đã tải tệp koyo_valley_blender.py!");
-        });
-
-        camera.position.copy(desiredCamPos);
-        camera.lookAt(orbitTarget);
-        requestAnimationFrame(animate);
-      } catch (err) {
-        showFatalError(err?.message || "Lỗi không xác định khi khởi tạo WebGL.");
-      }
+  }
+}
+buildingMeshes.forEach(m => (m.instanceMatrix.needsUpdate = true));
+windowMesh.count = windowIdx;
+windowMesh.instanceMatrix.needsUpdate = true;
+
+// ============ PLAYER ============
+const player = new THREE.Group();
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0xcc1133, roughness: 0.5 });
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.0, 4, 8), bodyMat);
+body.castShadow = true;
+body.position.y = 0.9;
+player.add(body);
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.35, 16, 16),
+  new THREE.MeshStandardMaterial({ color: 0xdd2244, roughness: 0.4 })
+);
+head.position.y = 1.9;
+head.castShadow = true;
+player.add(head);
+player.position.set(0, 0, 0);
+scene.add(player);
+
+const playerState = {
+  velocity: new THREE.Vector3(),
+  onGround: false,
+  gravity: -30,
+  jumpSpeed: 12,
+  moveSpeed: 12,
+  rope: null,
+  ropeLine: null,
+};
+
+const keys = {};
+addEventListener('keydown', e => (keys[e.code] = true));
+addEventListener('keyup', e => (keys[e.code] = false));
+
+let camYaw = 0;
+let camPitch = 0.3;
+let camDist = 9;
+
+function updateCamera() {
+  const target = player.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+  const offset = new THREE.Vector3(
+    Math.sin(camYaw) * Math.cos(camPitch),
+    Math.sin(camPitch),
+    Math.cos(camYaw) * Math.cos(camPitch)
+  ).multiplyScalar(camDist);
+  camera.position.copy(target).add(offset);
+  camera.lookAt(target);
+}
+
+let mouseDown = false;
+renderer.domElement.addEventListener('mousedown', e => {
+  if (e.button === 2) return;
+  mouseDown = true;
+});
+addEventListener('mouseup', () => (mouseDown = false));
+addEventListener('mousemove', e => {
+  if (mouseDown) {
+    camYaw -= e.movementX * 0.003;
+    camPitch = Math.max(-0.2, Math.min(1.2, camPitch + e.movementY * 0.003));
+  }
+});
+addEventListener('wheel', e => {
+  camDist = Math.max(4, Math.min(20, camDist + e.deltaY * 0.01));
+});
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+const raycaster = new THREE.Raycaster();
+const center = new THREE.Vector2(0, 0);
+
+function fireWeb() {
+  raycaster.setFromCamera(center, camera);
+  raycaster.far = 80;
+  const allBuildings = buildingMeshes.filter(m => m.count > 0);
+  const hits = raycaster.intersectObjects(allBuildings, false);
+  if (hits.length > 0) {
+    const hit = hits[0];
+    const anchor = hit.point.clone();
+    const len = anchor.distanceTo(player.position);
+    if (len > 3 && len < 70) {
+      playerState.rope = { anchor, length: len };
+      if (playerState.ropeLine) scene.remove(playerState.ropeLine);
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        player.position.clone().add(new THREE.Vector3(0, 1.5, 0)),
+        anchor,
+      ]);
+      const mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+      const line = new THREE.Line(geo, mat);
+      scene.add(line);
+      playerState.ropeLine = line;
     }
-  </script>
+  }
+}
+
+function releaseWeb() {
+  if (playerState.ropeLine) {
+    scene.remove(playerState.ropeLine);
+    playerState.ropeLine = null;
+  }
+  playerState.rope = null;
+}
+
+renderer.domElement.addEventListener('mousedown', e => {
+  if (e.button === 0) fireWeb();
+});
+addEventListener('mouseup', e => {
+  if (e.button === 0) releaseWeb();
+});
+
+// ============ TOUCH ============
+const joystick = document.getElementById('joystick');
+const knob = document.getElementById('joystickKnob');
+let joyVec = { x: 0, y: 0 };
+let joyActive = false;
+
+if (joystick) {
+  const rect0 = () => joystick.getBoundingClientRect();
+  joystick.addEventListener('touchstart', e => {
+    e.preventDefault();
+    joyActive = true;
+  }, { passive: false });
+  joystick.addEventListener('touchmove', e => {
+    if (!joyActive) return;
+    e.preventDefault();
+    const r = rect0();
+    const t = e.touches[0];
+    let dx = t.clientX - (r.left + r.width / 2);
+    let dy = t.clientY - (r.top + r.height / 2);
+    const max = r.width / 2 - 20;
+    const d = Math.hypot(dx, dy);
+    if (d > max) { dx = (dx / d) * max; dy = (dy / d) * max; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyVec.x = dx / max;
+    joyVec.y = dy / max;
+  }, { passive: false });
+  const end = () => {
+    joyActive = false;
+    joyVec.x = joyVec.y = 0;
+    knob.style.transform = 'translate(0,0)';
+  };
+  joystick.addEventListener('touchend', end);
+  joystick.addEventListener('touchcancel', end);
+
+  let touchId = null, lastX = 0, lastY = 0;
+  renderer.domElement.addEventListener('touchstart', e => {
+    if (touchId !== null) return;
+    const t = e.changedTouches[0];
+    touchId = t.identifier;
+    lastX = t.clientX;
+    lastY = t.clientY;
+    fireWeb();
+  }, { passive: false });
+  renderer.domElement.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier !== touchId) continue;
+      camYaw -= (t.clientX - lastX) * 0.005;
+      camPitch = Math.max(-0.2, Math.min(1.2, camPitch + (t.clientY - lastY) * 0.005));
+      lastX = t.clientX;
+      lastY = t.clientY;
+    }
+  }, { passive: false });
+  const tend = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier !== touchId) continue;
+      touchId = null;
+      releaseWeb();
+    }
+  };
+  renderer.domElement.addEventListener('touchend', tend);
+  renderer.domElement.addEventListener('touchcancel', tend);
+}
+
+// ============ LOOP ============
+const clock = new THREE.Clock();
+const up = new THREE.Vector3(0, 1, 0);
+
+function updatePlayer(dt) {
+  const forward = new THREE.Vector3();
+  camera.getWorldDirection(forward);
+  forward.y = 0; forward.normalize();
+  const right = new THREE.Vector3().crossVectors(forward, up).normalize();
+
+  let inputX = 0, inputZ = 0;
+  if (keys['KeyW']) inputZ += 1;
+  if (keys['KeyS']) inputZ -= 1;
+  if (keys['KeyA']) inputX -= 1;
+  if (keys['KeyD']) inputX += 1;
+  if (joyActive) { inputX += joyVec.x; inputZ -= joyVec.y; }
+
+  const moveDir = new THREE.Vector3()
+    .addScaledVector(forward, inputZ)
+    .addScaledVector(right, inputX);
+  if (moveDir.lengthSq() > 0) moveDir.normalize();
+
+  const speedFactor = playerState.rope ? 0.6 : 1;
+  const targetSpeed = playerState.moveSpeed * speedFactor;
+
+  if (!playerState.rope) {
+    playerState.velocity.x += moveDir.x * targetSpeed * 6 * dt;
+    playerState.velocity.z += moveDir.z * targetSpeed * 6 * dt;
+    const horiz = new THREE.Vector3(playerState.velocity.x, 0, playerState.velocity.z);
+    if (horiz.length() > playerState.moveSpeed) {
+      horiz.setLength(playerState.moveSpeed);
+      playerState.velocity.x = horiz.x;
+      playerState.velocity.z = horiz.z;
+    }
+    if (moveDir.lengthSq() === 0 && playerState.onGround) {
+      playerState.velocity.x *= Math.pow(0.001, dt);
+      playerState.velocity.z *= Math.pow(0.001, dt);
+    }
+  }
+
+  playerState.velocity.y += playerState.gravity * dt;
+
+  if (keys['Space'] && playerState.onGround) {
+    playerState.velocity.y = playerState.jumpSpeed;
+    playerState.onGround = false;
+  }
+
+  if (playerState.rope) {
+    const toAnchor = new THREE.Vector3().subVectors(
+      playerState.rope.anchor,
+      player.position.clone().add(new THREE.Vector3(0, 1.5, 0))
+    );
+    const dist = toAnchor.length();
+    if (dist > playerState.rope.length) {
+      const correction = toAnchor.normalize().multiplyScalar(dist - playerState.rope.length);
+      player.position.add(correction.multiplyScalar(0.5));
+      const n = toAnchor.clone().normalize();
+      const vn = playerState.velocity.dot(n);
+      if (vn < 0) playerState.velocity.addScaledVector(n, -vn * 1.2);
+      playerState.velocity.addScaledVector(moveDir, 15 * dt);
+    }
+    if (playerState.ropeLine) {
+      const pts = [
+        player.position.clone().add(new THREE.Vector3(0, 1.5, 0)),
+        playerState.rope.anchor,
+      ];
+      playerState.ropeLine.geometry.setFromPoints(pts);
+    }
+  }
+
+  player.position.addScaledVector(playerState.velocity, dt);
+
+  if (player.position.y <= 0) {
+    player.position.y = 0;
+    playerState.velocity.y = 0;
+    playerState.onGround = true;
+  } else {
+    playerState.onGround = false;
+  }
+
+  if (moveDir.lengthSq() > 0) {
+    const targetRot = Math.atan2(moveDir.x, moveDir.z);
+    player.rotation.y = THREE.MathUtils.lerp(player.rotation.y, targetRot, 0.2);
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  updatePlayer(dt);
+  updateCamera();
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
 </body>
 </html>
