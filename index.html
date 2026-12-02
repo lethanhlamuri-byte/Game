@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>3D School - 2 Trái / Cầu Thang Giữa / 2 Phải + Cầu Thang Phụ</title>
+  <title>3D School Detailed - Arch + Classrooms</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { overflow: hidden; background: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; }
@@ -11,7 +11,7 @@
     #ui {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 10;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(255,255,255,0.16);
       padding: 10px 14px; border-radius: 10px;
     }
     #hint { font-size: 12px; color: #cbd5e1; line-height: 1.4; }
@@ -25,7 +25,7 @@
 <body>
   <div id="ui">
     <div id="hint">
-      <b>3 Tầng • 2 Trái - Cầu Thang Giữa - 2 Phải • Thang Phụ Phải</b><br/>
+      <b>Chi Tiết Vòm + Con Tiện + 4 Lớp Có Bàn Ghế</b><br/>
       1 ngón: xoay &nbsp;|&nbsp; 2 ngón: zoom/kéo
     </div>
     <button id="export-btn">TẢI FILE .GLB</button>
@@ -48,8 +48,8 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1e293b);
 
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
-    camera.position.set(24, 17, 28);
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 250);
+    camera.position.set(22, 14, 24);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -58,32 +58,31 @@
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.target.set(0, 4.5, -3);
+    controls.target.set(0, 4.2, -5);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
-    dirLight.position.set(20, 30, 22);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.5);
+    dirLight.position.set(18, 28, 22);
     scene.add(dirLight);
 
     const schoolGroup = new THREE.Group();
-    schoolGroup.name = 'SchoolMainBlock_Layout';
+    schoolGroup.name = 'SchoolDetailed3Floors';
     scene.add(schoolGroup);
 
     const mat = {
-      cream: new THREE.MeshStandardMaterial({ color: 0xede3c2, roughness: 0.78 }),
-      trim: new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.65 }),
+      cream: new THREE.MeshStandardMaterial({ color: 0xf0e6c8, roughness: 0.78 }),
+      trim: new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.62 }),
       roof: new THREE.MeshStandardMaterial({ color: 0x94291e, roughness: 0.62 }),
-      wood: new THREE.MeshStandardMaterial({ color: 0x421f0f, roughness: 0.65 }),
-      glass: new THREE.MeshStandardMaterial({ color: 0x2c4759, roughness: 0.2, metalness: 0.15 }),
-      banner: new THREE.MeshStandardMaterial({ color: 0xc21e19, roughness: 0.7 }),
-      tile: new THREE.MeshStandardMaterial({ color: 0xa37569, roughness: 0.85 }),
-      grass: new THREE.MeshStandardMaterial({ color: 0x24752e, roughness: 0.9 }),
-      canopy: new THREE.MeshStandardMaterial({ color: 0x567d6e, roughness: 0.38, metalness: 0.55 }),
-      steel: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45, metalness: 0.65 }),
-      curtain: new THREE.MeshStandardMaterial({ color: 0x0f4738, roughness: 0.85 }),
-      stair: new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.72 }),
-      trunk: new THREE.MeshStandardMaterial({ color: 0x523826, roughness: 0.9 }),
-      foliage: new THREE.MeshStandardMaterial({ color: 0x296124, roughness: 0.82 })
+      woodDark: new THREE.MeshStandardMaterial({ color: 0x47200e, roughness: 0.62 }),
+      deskWood: new THREE.MeshStandardMaterial({ color: 0x8c5832, roughness: 0.7 }),
+      metalFrame: new THREE.MeshStandardMaterial({ color: 0x2b3340, roughness: 0.5, metalness: 0.5 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0x2a4557, roughness: 0.18, metalness: 0.15 }),
+      board: new THREE.MeshStandardMaterial({ color: 0x1b3b2b, roughness: 0.75 }),
+      banner: new THREE.MeshStandardMaterial({ color: 0xc9221c, roughness: 0.7 }),
+      posterBlue: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.7 }),
+      tile: new THREE.MeshStandardMaterial({ color: 0xa6766a, roughness: 0.85 }),
+      stair: new THREE.MeshStandardMaterial({ color: 0xd4cdc0, roughness: 0.72 }),
+      floorRoom: new THREE.MeshStandardMaterial({ color: 0xc7a982, roughness: 0.8 })
     };
 
     function addBox(w, h, d, x, y, z, material, rx = 0, ry = 0, rz = 0) {
@@ -94,11 +93,109 @@
       return mesh;
     }
 
-    function addCylinder(rTop, rBot, h, x, y, z, material, segs = 14) {
+    function addCylinder(rTop, rBot, h, x, y, z, material, segs = 12) {
       const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, segs), material);
       mesh.position.set(x, y, z);
       schoolGroup.add(mesh);
       return mesh;
+    }
+
+    // Vòm cong hành lang mặt tiền (giống IMG_0165_3)
+    function addArchSpandrel(bayW, archH, spandrelH, depth, x, yTop, z, material, segs = 14) {
+      const shape = new THREE.Shape();
+      const hw = bayW * 0.5;
+      const r = Math.min(hw * 0.88, archH);
+      shape.moveTo(-hw, 0);
+      shape.lineTo(hw, 0);
+      shape.lineTo(hw, spandrelH);
+      shape.lineTo(-hw, spandrelH);
+      shape.lineTo(-hw, 0);
+
+      const hole = new THREE.Path();
+      hole.moveTo(-r, 0);
+      hole.lineTo(-r, spandrelH - r);
+      for (let i = 0; i <= segs; i++) {
+        const ang = Math.PI * (1 - i / segs);
+        hole.lineTo(Math.cos(ang) * r, (spandrelH - r) + Math.sin(ang) * r);
+      }
+      hole.lineTo(r, 0);
+      shape.holes.push(hole);
+
+      const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+      geo.translate(0, 0, -depth * 0.5);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, yTop - spandrelH, z);
+      schoolGroup.add(mesh);
+    }
+
+    // Cửa sổ khung gỗ chia ô kính (nhiều ô nhỏ kiểu trường học)
+    function addGridWindow(w, h, x, y, z, materialWood, materialGlass, cols = 4, rows = 3) {
+      addBox(w, h, 0.14, x, y, z, materialWood);
+      const pad = 0.12;
+      const innerW = w - pad * 2;
+      const innerH = h - pad * 2;
+      const cellW = innerW / cols;
+      const cellH = innerH / rows;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const gx = x - innerW * 0.5 + (c + 0.5) * cellW;
+          const gy = y - innerH * 0.5 + (r + 0.5) * cellH;
+          addBox(cellW - 0.06, cellH - 0.06, 0.16, gx, gy, z + 0.01, materialGlass);
+        }
+      }
+    }
+
+    // Lan can con tiện trắng có bệ & tay vịn
+    function addBalustrade(w, x, yBase, z, count = 8) {
+      addBox(w, 0.14, 0.26, x, yBase + 0.07, z, mat.trim);
+      addBox(w, 0.11, 0.24, x, yBase + 0.88, z, mat.trim);
+      for (let i = 0; i < count; i++) {
+        const bx = x - (w * 0.42) + ((w * 0.84) * i) / Math.max(1, count - 1);
+        addCylinder(0.052, 0.052, 0.64, bx, yBase + 0.49, z, mat.trim, 10);
+      }
+    }
+
+    // Nội thất chi tiết trong 1 phòng học: bàn ghế HS, bàn/bục GV, bảng đen
+    function addClassroomFurniture(xMin, xMax, yFloor, zBack, zFront) {
+      const cx = (xMin + xMax) * 0.5;
+      const rw = xMax - xMin;
+
+      // Sàn lớp học
+      addBox(rw - 0.3, 0.06, (zFront - zBack) - 1.4, cx, yFloor + 0.26, (zBack + zFront) * 0.5 - 0.4, mat.floorRoom);
+
+      // Bục giảng & bàn giáo viên gần phía trước/bên trái lớp
+      const podiumX = xMin + 1.5;
+      const podiumZ = zFront - 2.1;
+      addBox(1.5, 0.16, 1.0, podiumX, yFloor + 0.33, podiumZ, mat.stair);
+      addBox(1.25, 0.76, 0.62, podiumX, yFloor + 0.79, podiumZ, mat.deskWood);
+
+      // Bảng lớp trên tường sau (hoặc tường trong lớp)
+      addBox(Math.min(4.2, rw - 2.2), 1.25, 0.08, cx, yFloor + 1.85, zBack + 0.22, mat.board);
+      addBox(Math.min(4.3, rw - 2.1), 0.08, 0.14, cx, yFloor + 1.2, zBack + 0.24, mat.woodDark);
+
+      // Các dãy bàn ghế học sinh (2 cột bàn đôi x 3 hàng)
+      const colOffsets = [-rw * 0.22, rw * 0.22];
+      const rowZs = [zBack + 1.9, zBack + 3.4, zBack + 4.9];
+
+      for (const dx of colOffsets) {
+        for (const dz of rowZs) {
+          const bx = cx + dx;
+          // Mặt bàn + chân bàn
+          addBox(1.25, 0.06, 0.58, bx, yFloor + 0.96, dz, mat.deskWood);
+          addBox(0.05, 0.72, 0.05, bx - 0.55, yFloor + 0.61, dz - 0.22, mat.metalFrame);
+          addBox(0.05, 0.72, 0.05, bx + 0.55, yFloor + 0.61, dz - 0.22, mat.metalFrame);
+          addBox(0.05, 0.72, 0.05, bx - 0.55, yFloor + 0.61, dz + 0.22, mat.metalFrame);
+          addBox(0.05, 0.72, 0.05, bx + 0.55, yFloor + 0.61, dz + 0.22, mat.metalFrame);
+
+          // Ghế ngồi phía sau bàn
+          const sz = dz + 0.52;
+          addBox(0.46, 0.05, 0.44, bx - 0.26, yFloor + 0.68, sz, mat.deskWood);
+          addBox(0.46, 0.36, 0.05, bx - 0.26, yFloor + 0.88, sz + 0.2, mat.deskWood);
+          addBox(0.46, 0.05, 0.44, bx + 0.26, yFloor + 0.68, sz, mat.deskWood);
+          addBox(0.46, 0.36, 0.05, bx + 0.26, yFloor + 0.88, sz + 0.2, mat.deskWood);
+        }
+      }
     }
 
     function addStairFlight(x, yStart, zStart, w, h, d, steps = 10) {
@@ -109,165 +206,107 @@
       }
     }
 
-    function addArchedCanopy(widthZ, heightArc, lengthX, x, y, z, material, segs = 18) {
-      const shape = new THREE.Shape();
-      const halfW = widthZ * 0.5;
-      shape.moveTo(-halfW, 0);
-      for (let i = 0; i <= segs; i++) {
-        const t = i / segs;
-        const ang = Math.PI * (1 - t);
-        shape.lineTo(Math.cos(ang) * halfW, Math.sin(ang) * heightArc);
-      }
-      shape.lineTo(-halfW, 0);
-
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: lengthX, bevelEnabled: false });
-      geo.rotateY(Math.PI * 0.5);
-      geo.translate(-lengthX * 0.5, 0, 0);
-      const mesh = new THREE.Mesh(geo, material);
-      mesh.position.set(x, y, z);
-      schoolGroup.add(mesh);
-      return mesh;
-    }
-
     // 1. Sân gạch
-    const yardW = 48, yardD = 30, yardZ = 7;
-    addBox(yardW, 0.3, yardD, 0, -0.15, yardZ, mat.tile);
+    addBox(50, 0.3, 30, 0, -0.15, 6, mat.tile);
 
-    // 2. Tòa nhà chính 3 tầng:
-    // Phân khu theo X (tổng rộng 42):
-    // - Trái 2 lớp: X từ -21 đến -5 (rộng 16 -> 2 lớp, mỗi lớp rộng 8)
-    // - Cầu thang chính giữa: X từ -5 đến +5 (rộng 10)
-    // - Phải 2 lớp: X từ +5 đến +17 (rộng 12 -> 2 lớp, mỗi lớp rộng 6)
-    // - Cầu thang phụ bên phải: X từ +17 đến +21 (rộng 4, hơi nhô/mở về phía trước/bên phải)
+    // 2. Tòa nhà 3 tầng:
+    // Trái: 2 lớp (-22..-14 và -14..-6)
+    // Giữa: Cầu thang chính (-6..+6)
+    // Phải: 2 lớp (+6..+14 và +14..+22) + Cầu thang phụ (+22..+26)
     const floors = 3;
-    const floorH = 3.8;
-    const bldgW = 42;
-    const bldgD = 10;
+    const floorH = 3.9;
+    const bldgW = 48;
+    const bldgD = 10.5;
     const bldgZ = -10;
     const frontZ = bldgZ + bldgD * 0.5;
     const backZ = bldgZ - bldgD * 0.5;
-    const corridorZ = frontZ - 1.2;
+    const corridorZ = frontZ - 1.35;
 
     const zones = [
-      { name: 'Room_L1', xMin: -21, xMax: -13, type: 'room' },
-      { name: 'Room_L2', xMin: -13, xMax: -5,  type: 'room' },
-      { name: 'Main_Stair', xMin: -5, xMax: 5,  type: 'main_stair' },
-      { name: 'Room_R1', xMin: 5,  xMax: 11,  type: 'room' },
-      { name: 'Room_R2', xMin: 11, xMax: 17,  type: 'room' },
-      { name: 'Side_Stair_R', xMin: 17, xMax: 21, type: 'side_stair' }
+      { name: 'Room_L1', xMin: -22, xMax: -14, type: 'room', label: '10A1' },
+      { name: 'Room_L2', xMin: -14, xMax: -6,  type: 'room', label: '10A2' },
+      { name: 'Main_Stair', xMin: -6, xMax: 6,  type: 'main_stair' },
+      { name: 'Room_R1', xMin: 6,  xMax: 14,  type: 'room', label: '10A3' },
+      { name: 'Room_R2', xMin: 14, xMax: 22,  type: 'room', label: '10A4' },
+      { name: 'Side_Stair_R', xMin: 22, xMax: 26, type: 'side_stair' }
     ];
 
     for (let f = 0; f < floors; f++) {
       const y0 = f * floorH;
       const yTop = y0 + floorH;
 
-      // Sàn tầng, tường sau & hai tường đầu hồi
+      // Sàn, tường sau & tường 2 đầu hồi
       addBox(bldgW, 0.25, bldgD, 0, y0 + 0.125, bldgZ, mat.trim);
-      addBox(bldgW, floorH, 0.3, 0, y0 + floorH * 0.5, backZ, mat.cream);
-      addBox(0.3, floorH, bldgD, -bldgW * 0.5, y0 + floorH * 0.5, bldgZ, mat.cream);
-      addBox(0.3, floorH, bldgD, bldgW * 0.5, y0 + floorH * 0.5, bldgZ, mat.cream);
+      addBox(bldgW, floorH, 0.32, 0, y0 + floorH * 0.5, backZ, mat.cream);
+      addBox(0.32, floorH, bldgD, -bldgW * 0.5, y0 + floorH * 0.5, bldgZ, mat.cream);
+      addBox(0.32, floorH, bldgD, bldgW * 0.5, y0 + floorH * 0.5, bldgZ, mat.cream);
 
-      // Dầm ngang mặt tiền
-      addBox(bldgW, 0.42, 0.48, 0, yTop - 0.21, frontZ, mat.cream);
-
-      // Vách ngăn các phòng & hai khu cầu thang
-      for (const xDiv of [-13, -5, 5, 11, 17]) {
-        addBox(0.28, floorH, bldgD - 1.2, xDiv, y0 + floorH * 0.5, bldgZ - 0.6, mat.cream);
-        addBox(0.45, floorH, 0.45, xDiv, y0 + floorH * 0.5, frontZ, mat.cream);
+      // Vách ngăn các lớp & cầu thang
+      for (const xDiv of [-14, -6, 6, 14, 22]) {
+        addBox(0.28, floorH, bldgD - 1.35, xDiv, y0 + floorH * 0.5, bldgZ - 0.68, mat.cream);
       }
-      addBox(0.45, floorH, 0.45, -bldgW * 0.5, y0 + floorH * 0.5, frontZ, mat.cream);
-      addBox(0.45, floorH, 0.45, bldgW * 0.5, y0 + floorH * 0.5, frontZ, mat.cream);
 
-      // Dựng từng phân khu (2 lớp trái, cầu thang chính giữa, 2 lớp phải, cầu thang phụ phải)
       for (const z of zones) {
         const zw = z.xMax - z.xMin;
         const cx = (z.xMin + z.xMax) * 0.5;
 
         if (z.type === 'room') {
-          // Lan can con tiện tầng 2 & 3, tường thấp tầng 1
-          if (f > 0) {
-            addBox(zw - 0.45, 0.10, 0.24, cx, y0 + 0.92, frontZ, mat.trim);
-            addBox(zw - 0.45, 0.12, 0.24, cx, y0 + 0.16, frontZ, mat.trim);
-            const count = 7;
-            for (let k = 0; k < count; k++) {
-              const bx = z.xMin + 0.6 + ((zw - 1.2) * k) / (count - 1);
-              addCylinder(0.055, 0.055, 0.66, bx, y0 + 0.54, frontZ, mat.trim, 10);
-            }
-          } else {
-            addBox(zw - 0.45, 0.55, 0.26, cx, y0 + 0.275, frontZ, mat.cream);
+          // 2 nhịp vòm hành lang mặt tiền cho mỗi lớp
+          const subW = zw * 0.5;
+          for (const subX of [z.xMin + subW * 0.5, z.xMax - subW * 0.5]) {
+            addBox(0.42, floorH, 0.44, subX - subW * 0.5, y0 + floorH * 0.5, frontZ, mat.cream);
+            addArchSpandrel(subW - 0.42, 0.85, 1.05, 0.42, subX, yTop, frontZ, mat.cream);
+            addBalustrade(subW - 0.44, subX, y0 + 0.24, frontZ, 7);
           }
+          addBox(0.42, floorH, 0.44, z.xMax, y0 + floorH * 0.5, frontZ, mat.cream);
 
-          // Cửa sổ & cửa lớp học khung gỗ sẫm
-          const winW = Math.min(3.2, zw - 1.8);
-          addBox(winW, 1.85, 0.16, cx, y0 + 1.85, corridorZ, mat.wood);
-          addBox(winW - 0.3, 1.55, 0.06, cx, y0 + 1.85, corridorZ + 0.02, mat.glass);
+          // Cửa sổ khung gỗ chia ô & cửa ra vào lớp
+          addGridWindow(3.0, 1.85, cx - 1.1, y0 + 1.85, corridorZ, mat.woodDark, mat.glass, 4, 3);
+          addBox(1.15, 2.25, 0.16, cx + 1.85, y0 + 1.38, corridorZ, mat.woodDark);
+          addBox(0.9, 1.3, 0.18, cx + 1.85, y0 + 1.75, corridorZ + 0.01, mat.glass);
+
+          // Bảng tên phòng phía trên khung
+          addBox(1.1, 0.26, 0.08, cx - 1.1, y0 + 2.95, corridorZ + 0.06, mat.trim);
+
+          // Nội thất chi tiết trong phòng học
+          addClassroomFurniture(z.xMin, z.xMax, y0, backZ, corridorZ);
         }
 
         if (z.type === 'main_stair') {
-          // Ô kính lớn / khung vòm đặc trưng ở khu cầu thang chính giữa
-          addBox(zw - 1.2, floorH - 0.6, 0.14, cx, y0 + floorH * 0.5, frontZ - 0.1, mat.glass);
-          addBox(zw - 1.0, 0.12, 0.2, cx, y0 + 1.9, frontZ - 0.08, mat.steel);
-          addBox(0.12, floorH - 0.6, 0.2, cx, y0 + floorH * 0.5, frontZ - 0.08, mat.steel);
+          // Khu cầu thang chính ở giữa
+          addBox(0.46, floorH, 0.46, z.xMin, y0 + floorH * 0.5, frontZ, mat.cream);
+          addBox(0.46, floorH, 0.46, z.xMax, y0 + floorH * 0.5, frontZ, mat.cream);
+          addArchSpandrel(zw - 0.46, 1.1, 1.25, 0.44, cx, yTop, frontZ, mat.cream);
+          addGridWindow(zw - 1.4, floorH - 1.1, cx, y0 + floorH * 0.52, frontZ - 0.15, mat.metalFrame, mat.glass, 6, 4);
 
-          // Bậc cầu thang chính nối tầng f lên f+1
           if (f < floors - 1) {
-            addStairFlight(cx - 1.6, y0, bldgZ - 2.2, 2.2, floorH * 0.5, 2.2, 8);
-            addBox(2.4, 0.2, 1.4, cx - 1.6, y0 + floorH * 0.5, bldgZ + 0.7, mat.stair);
-            addStairFlight(cx + 1.6, y0 + floorH * 0.5, bldgZ + 0.7, 2.2, floorH * 0.5, 2.2, 8);
+            addStairFlight(cx - 2.0, y0, bldgZ - 2.4, 2.4, floorH * 0.5, 2.3, 9);
+            addBox(2.6, 0.2, 1.5, cx - 2.0, y0 + floorH * 0.5, bldgZ + 0.7, mat.stair);
+            addStairFlight(cx + 2.0, y0 + floorH * 0.5, bldgZ + 0.7, 2.4, floorH * 0.5, 2.3, 9);
           }
         }
 
         if (z.type === 'side_stair') {
-          // Cầu thang phụ bên tay phải (nhô nhẹ ra trước/bên phải)
-          addBox(zw, 0.2, 3.2, cx, y0 + 0.1, frontZ + 1.1, mat.trim);
+          // Cầu thang phụ bên tay phải
+          addBox(zw, 0.2, 3.2, cx, y0 + 0.1, frontZ + 1.2, mat.trim);
           if (f < floors - 1) {
-            addStairFlight(cx, y0, frontZ - 0.5, zw - 0.7, floorH, 3.2, 10);
+            addStairFlight(cx, y0, frontZ - 0.4, zw - 0.65, floorH, 3.3, 10);
           }
         }
       }
     }
 
-    // Banner đỏ ngang mặt tiền & mái ngói
-    addBox(bldgW - 6.0, 0.75, 0.08, -2.0, floorH - 0.15, frontZ + 0.26, mat.banner);
+    // Banner đỏ ngang mặt tiền tầng 1 & poster xanh (như IMG_0165_3)
+    addBox(22, 0.78, 0.08, -9, floorH - 0.16, frontZ + 0.28, mat.banner);
+    addBox(1.5, 1.85, 0.08, -10, 1.45, frontZ + 0.26, mat.posterBlue);
+
+    // Mái ngói dốc
     const roofY = floors * floorH + 0.15;
     addBox(bldgW + 0.8, 0.35, bldgD + 0.8, 0, roofY, bldgZ, mat.trim);
     addBox(bldgW + 1.0, 0.22, bldgD * 0.55, 0, roofY + 0.75, bldgZ + bldgD * 0.24, mat.roof, -0.28);
     addBox(bldgW + 1.0, 0.22, bldgD * 0.55, 0, roofY + 0.75, bldgZ - bldgD * 0.24, mat.roof, 0.28);
 
-    // 3. Mục giảng / sân khấu mái vòm phía trước
-    const stageW = 12.6, stageD = 4.6, stageH = 0.65, stageZ = -3.4;
-    for (let s = 0; s < 3; s++) {
-      const sh = ((s + 1) / 3) * stageH;
-      const sz = stageZ + stageD * 0.5 + (3 - s) * 0.35;
-      addBox(stageW, sh, 0.36, 0, sh * 0.5, sz, mat.tile);
-    }
-    addBox(stageW, stageH - 0.06, stageD, 0, (stageH - 0.06) * 0.5, stageZ, mat.trim);
-    addBox(stageW - 0.3, 0.06, stageD - 0.3, 0, stageH - 0.03, stageZ, mat.grass);
-
-    // Bục phát biểu gỗ & phông rèm bên phải
-    addBox(0.68, 0.12, 0.52, -1.2, stageH + 0.06, stageZ + 0.5, mat.wood);
-    addBox(0.48, 0.95, 0.36, -1.2, stageH + 0.58, stageZ + 0.5, mat.wood);
-    addBox(0.74, 0.10, 0.56, -1.2, stageH + 1.08, stageZ + 0.5, mat.wood, 0.22);
-    addBox(0.14, 2.7, stageD - 0.4, stageW * 0.42, stageH + 1.35, stageZ, mat.curtain);
-
-    // Cột trụ & mái che vòm
-    const canopyY = stageH + 3.1;
-    for (const px of [-stageW * 0.5 + 0.25, stageW * 0.5 - 0.25]) {
-      for (const pz of [stageZ - stageD * 0.5 + 0.25, stageZ + stageD * 0.5 - 0.25]) {
-        addCylinder(0.13, 0.13, canopyY, px, canopyY * 0.5, pz, mat.steel);
-      }
-    }
-    addBox(stageW + 0.2, 0.24, 0.22, 0, canopyY, stageZ + stageD * 0.5 - 0.25, mat.steel);
-    addBox(stageW + 0.2, 0.24, 0.22, 0, canopyY, stageZ - stageD * 0.5 + 0.25, mat.steel);
-    addArchedCanopy(stageD + 0.8, 2.1, stageW + 0.6, 0, canopyY + 0.1, stageZ, mat.canopy);
-
-    // 4. Cây xanh quanh sân
-    for (const [tx, tz, r] of [[-19.5, 5.5, 2.6], [19.5, 6.0, 2.5], [-18.5, 14.5, 2.5], [18.5, 14.5, 2.5]]) {
-      addCylinder(0.26, 0.26, 3.2, tx, 1.6, tz, mat.trunk, 12);
-      addBox(r * 1.9, r * 1.35, r * 1.9, tx, 4.3, tz, mat.foliage);
-    }
-
-    // Xuất file .glb trực tiếp trên trình duyệt điện thoại
+    // Xuất .glb trên điện thoại
     const exporter = new GLTFExporter();
     document.getElementById('export-btn').addEventListener('click', () => {
       exporter.parse(
@@ -277,7 +316,7 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = 'school_3floors_stairs.glb';
+          a.download = 'school_detailed_classrooms.glb';
           a.click();
           setTimeout(() => URL.revokeObjectURL(url), 1500);
         },
